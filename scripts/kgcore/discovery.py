@@ -1,0 +1,498 @@
+"""Input discovery.
+
+The platform hands us ``/input/case.json`` plus a material bundle whose exact
+file names are case-specific (this case: ``corpus-manifest.json``,
+``material.json``, ``primary-material.json``, ``secondary-material.json`` and a
+publisher JATS XML). We therefore *classify by content, not by file name*, and
+write a discovery report so a reviewer can see exactly what was picked up.
+
+Hard rule encoded here: root-level bibliographic metadata (the DOI/title/authors
+at the top of case.json) describes the FIRST paper only. It is never copied onto
+the second paper.
+"""
+
+from __future__ import annotations
+
+import os
+
+from . import jats
+from .util import norm_space, read_json, read_text, short_hash
+
+TEXT_KEYS = ("text", "content", "paragraph", "body", "plain_text", "full_text", "value")
+ID_KEYS = ("paragraph_id", "para_id", "pid", "p_id", "paragraphid", "id", "key", "index")
+META_KEYS = ("doi", "title", "authors", "license", "journal", "year", "source_id", "label")
+PAPER_LIST_KEYS = ("papers", "documents", "sources", "articles", "corpus")
+SIDE_KEYS = ("primary", "secondary", "paper1", "paper2", "primary-material", "secondary-material")
+
+
+def discover(input_dir: str) -> dict:
+    input_dir = os.path.abspath(input_dir)
+    files = _walk(input_dir)
+    warnings = []
+    case = {}
+    task_md = ""
+    docs = []
+    manifest = []
+    seen_paths = set()
+
+    json_files = [p for p in files if p.lower().endswith(".json")]
+    xml_files = [p for p in files if p.lower().endswith((".xml", ".jats", ".nxml"))]
+    text_files = [p for p in files if p.lower().endswith((".md", ".txt"))]
+
+    # case.json first: it tells us the case id and (when present) the contract.
+    for path in json_files:
+        name = os.path.basename(path).lower()
+        if name == "case.json" or (not case and "case" in name):
+            try:
+                case = read_json(path)
+                seen_paths.add(path)
+            except Exception as exc:  # noqa: BLE001 - report, never crash the run
+                warnings.append("case.json unreadable: %s" % exc)
+            break
+
+    for path in text_files:
+        name = os.path.basename(path).lower()
+        if name in ("task.md", "readme.md", "instructions.md"):
+            task_md = read_text(path)
+            seen_paths.add(path)
+            break
+    if not task_md:
+        for path in text_files:
+            if "task" in os.path.basename(path).lower():
+                task_md = read_text(path)
+                seen_paths.add(path)
+                break
+
+    # corpus manifest: a list of sources with DOIs / authors / hashes / licences
+    for path in json_files:
+        if path in seen_paths:
+            continue
+        try:
+            obj = read_json(path)
+        except Exception as exc:  # noqa: BLE001
+            warnings.append("%s unreadable: %s" % (os.path.basename(path), exc))
+            continue
+        entries = _as_manifest(obj)
+        if entries:
+            manifest = entries
+            seen_paths.add(path)
+            break
+
+    for path in xml_files:
+        try:
+            doc = jats.parse(read_text(path), _sid_from_name(path), os.path.basename(path))
+            docs.append(doc)
+        except Exception as exc:  # noqa: BLE001
+            warnings.append("%s: JATS parse failed (%s)" % (os.path.basename(path), exc))
+
+    for path in json_files:
+        if path in seen_paths:
+            continue
+        try:
+            obj = read_json(path)
+        except Exception:  # noqa: BLE001
+            continue
+        docs.extend(_docs_from_json(obj, path, warnings))
+
+    # Plain text/markdown fallback only when no structured material was found.
+    if not docs and text_files:
+        for path in text_files:
+            if path in seen_paths:
+                continue
+            docs.append(_doc_from_text(read_text(path), _sid_from_name(path), os.path.basename(path)))
+
+    docs = _dedupe(docs, warnings)
+    docs = _attach_manifest(docs, manifest, warnings)
+    docs = _order_docs(docs)
+    docs = _apply_root_metadata(docs, case, warnings)
+
+    for idx, doc in enumerate(docs, start=1):
+        doc.setdefault("source_id", "P%d" % idx)
+        doc.setdefault("label", "P%d" % idx)
+        doc["role"] = "primary" if idx == 1 else ("secondary" if idx == 2 else "extra")
+        if doc.get("n_paragraphs", 0) == 0:
+            warnings.append("source %s has no usable paragraphs" % doc.get("source_id"))
+
+    return {
+        "input_dir": input_dir,
+        "case": case if isinstance(case, dict) else {},
+        "task_md": task_md,
+        "documents": docs,
+        "manifest": manifest,
+        "warnings": warnings,
+        "files": [os.path.relpath(p, input_dir).replace("\\", "/") for p in files],
+    }
+
+
+def _walk(root: str):
+    out = []
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [d for d in sorted(dirnames) if not d.startswith(".")]
+        for name in sorted(filenames):
+            if name.startswith("."):
+                continue
+            out.append(os.path.join(dirpath, name))
+    return out
+
+
+def _sid_from_name(path: str) -> str:
+    stem = os.path.splitext(os.path.basename(path))[0]
+    return stem
+
+
+def _as_manifest(obj):
+    """Accept the several shapes a corpus manifest takes in the wild."""
+    candidates = []
+    if isinstance(obj, list):
+        candidates = obj
+    elif isinstance(obj, dict):
+        for key in ("sources", "corpus", "papers", "entries", "items", "documents"):
+            if isinstance(obj.get(key), list):
+                candidates = obj[key]
+                break
+        else:
+            if any(k in obj for k in ("doi", "license", "sha256", "hash")):
+                candidates = [obj]
+    cleaned = []
+    for item in candidates:
+        if not isinstance(item, dict):
+            continue
+        if not any(k in item for k in ("doi", "sha256", "hash", "license", "source_id", "authors")):
+            continue
+        cleaned.append({
+            "source_id": item.get("source_id") or item.get("id") or item.get("paper_id"),
+            "doi": item.get("doi"),
+            "title": item.get("title"),
+            "authors": item.get("authors") or item.get("author"),
+            "year": item.get("year") or item.get("published"),
+            "license": item.get("license") or item.get("rights"),
+            "sha256": item.get("sha256") or item.get("hash") or item.get("source_hash"),
+            "file": item.get("file") or item.get("path") or item.get("filename"),
+        })
+    return cleaned
+
+
+def _is_para(obj) -> bool:
+    if not isinstance(obj, dict):
+        return False
+    for key in TEXT_KEYS:
+        val = obj.get(key)
+        if isinstance(val, str) and len(val.strip()) >= 40:
+            return True
+    return False
+
+
+def _para_id(obj, fallback: int) -> str:
+    for key in ID_KEYS:
+        val = obj.get(key)
+        if isinstance(val, str) and val.strip():
+            return val.strip()
+        if isinstance(val, int):
+            return str(val)
+    return "p%d" % fallback
+
+
+def _para_text(obj) -> str:
+    best = ""
+    for key in TEXT_KEYS:
+        val = obj.get(key)
+        if isinstance(val, str) and len(val.strip()) > len(best):
+            best = val
+    return norm_space(best)
+
+
+def _docs_from_json(obj, path, warnings):
+    name = os.path.basename(path)
+    docs = []
+
+    papers = _find_papers(obj)
+    if papers:
+        for idx, paper in enumerate(papers, start=1):
+            metas, paras = paper
+            if not paras:
+                continue
+            doc = {
+                "source_id": metas.get("source_id") or metas.get("doi") or ("%s-%d" % (os.path.splitext(name)[0], idx)),
+                "title": metas.get("title") or "",
+                "doi": metas.get("doi"),
+                "authors": _as_list(metas.get("authors")),
+                "year": metas.get("year"),
+                "license": metas.get("license") or "",
+                "file": name,
+                "format": "json",
+                "paragraphs": paras,
+                "n_paragraphs": len(paras),
+                "has_explicit_pids": any(p.get("pid_source") == "json" for p in paras),
+            }
+            docs.append(doc)
+        return docs
+
+    # Flat paragraph index: paragraphs carry (or inherit) a source hint.
+    flat = _flatten_paragraphs(obj)
+    if flat:
+        groups = {}
+        for hint, pid, text, section, order in flat:
+            key = hint or "P1"
+            groups.setdefault(key, []).append({
+                "paragraph_id": pid,
+                "section": section,
+                "order": order,
+                "text": text,
+                "kind": "body",
+                "pid_source": "json",
+            })
+        for key in sorted(groups):
+            paras = groups[key]
+            docs.append({
+                "source_id": key,
+                "title": "",
+                "doi": None,
+                "authors": [],
+                "license": "",
+                "file": name,
+                "format": "json-index",
+                "paragraphs": paras,
+                "n_paragraphs": len(paras),
+                "has_explicit_pids": True,
+            })
+        return docs
+
+    if not docs:
+        warnings.append("%s: no paragraphs recognised" % name)
+    return docs
+
+
+def _find_papers(obj, depth=0):
+    """Find dicts that carry both metadata and a paragraph list."""
+    found = []
+    if depth > 4:
+        return found
+    if isinstance(obj, dict):
+        if isinstance(obj.get("paragraphs"), list) and any(k in obj for k in META_KEYS):
+            metas = {k: obj.get(k) for k in META_KEYS if k in obj}
+            paras = []
+            for i, item in enumerate(obj["paragraphs"], start=1):
+                if _is_para(item):
+                    paras.append({
+                        "paragraph_id": _para_id(item, i),
+                        "section": str(item.get("section") or ""),
+                        "order": i,
+                        "text": _para_text(item),
+                        "kind": "body",
+                        "pid_source": "json",
+                    })
+                elif isinstance(item, str) and len(item.strip()) >= 40:
+                    paras.append({
+                        "paragraph_id": "p%d" % i,
+                        "section": "",
+                        "order": i,
+                        "text": norm_space(item),
+                        "kind": "body",
+                        "pid_source": "synthetic",
+                    })
+            if paras:
+                found.append((metas, paras))
+                return found
+        for key, val in obj.items():
+            if isinstance(val, (dict, list)):
+                found.extend(_find_papers(val, depth + 1))
+    elif isinstance(obj, list):
+        for item in obj:
+            found.extend(_find_papers(item, depth + 1))
+    return found
+
+
+def _flatten_paragraphs(obj, hint=None, out=None, counter=None):
+    out = [] if out is None else out
+    counter = {"n": 0} if counter is None else counter
+    if isinstance(obj, dict):
+        if _is_para(obj):
+            counter["n"] += 1
+            hint2 = hint or obj.get("source_id") or obj.get("paper_id") or obj.get("doc") or obj.get("source")
+            out.append((
+                str(hint2) if hint2 else None,
+                _para_id(obj, counter["n"]),
+                _para_text(obj),
+                str(obj.get("section") or ""),
+                counter["n"],
+            ))
+            return out
+        for key, val in obj.items():
+            low = str(key).lower()
+            next_hint = hint
+            if low in SIDE_KEYS:
+                next_hint = low
+            elif hint is None and isinstance(val, dict) and ("doi" in val or "title" in val):
+                next_hint = val.get("source_id") or val.get("doi") or low
+            _flatten_paragraphs(val, next_hint, out, counter)
+    elif isinstance(obj, list):
+        for item in obj:
+            _flatten_paragraphs(item, hint, out, counter)
+    return out
+
+
+def _as_list(val):
+    if isinstance(val, list):
+        return [str(x) for x in val]
+    if isinstance(val, str) and val.strip():
+        return [val.strip()]
+    return []
+
+
+def _doc_from_text(text, source_id, filename):
+    paras = []
+    section = ""
+    blocks = [b for b in text.split("\n\n") if b.strip()]
+    n = 0
+    for block in blocks:
+        stripped = block.strip()
+        if stripped.startswith("#"):
+            section = stripped.lstrip("#").strip()
+            continue
+        if len(stripped) < 40:
+            continue
+        n += 1
+        paras.append({
+            "paragraph_id": "p%d" % n,
+            "section": section,
+            "order": n,
+            "text": norm_space(stripped),
+            "kind": "body",
+            "pid_source": "synthetic",
+        })
+    return {
+        "source_id": source_id,
+        "title": "",
+        "doi": None,
+        "authors": [],
+        "license": "",
+        "file": filename,
+        "format": "text",
+        "paragraphs": paras,
+        "n_paragraphs": len(paras),
+        "has_explicit_pids": False,
+    }
+
+
+def _dedupe(docs, warnings):
+    """Same paper delivered twice (index + full JSON) must not double the evidence."""
+    kept = []
+    for doc in docs:
+        texts = set(short_hash(p["text"], 16) for p in doc.get("paragraphs", []))
+        if not texts:
+            continue
+        duplicate = None
+        for other in kept:
+            other_texts = set(short_hash(p["text"], 16) for p in other["paragraphs"])
+            if not other_texts:
+                continue
+            overlap = len(texts & other_texts) / float(min(len(texts), len(other_texts)))
+            if overlap >= 0.6:
+                duplicate = other
+                break
+        if duplicate is None:
+            kept.append(doc)
+            continue
+        warnings.append("merged duplicate view of %s (%s + %s)" % (
+            doc.get("source_id"), duplicate.get("file"), doc.get("file")))
+        _merge_doc(duplicate, doc)
+    return kept
+
+
+def _merge_doc(target, extra):
+    """Merge two views of the same paper without duplicating paragraphs."""
+    by_text = {p["text"]: p for p in target["paragraphs"]}
+    have = {p["paragraph_id"] for p in target["paragraphs"]}
+    for para in extra["paragraphs"]:
+        same = by_text.get(para["text"])
+        if same is not None:
+            # Prefer the organizer's real paragraph id over a synthesised one.
+            if para.get("pid_source") == "jats" and same.get("pid_source") != "jats":
+                same["paragraph_id"] = para["paragraph_id"]
+                same["pid_source"] = "jats"
+                have.add(para["paragraph_id"])
+            continue
+        if para["paragraph_id"] in have:
+            continue
+        target["paragraphs"].append(para)
+        by_text[para["text"]] = para
+        have.add(para["paragraph_id"])
+    for key in ("title", "doi", "license"):
+        if not target.get(key) and extra.get(key):
+            target[key] = extra[key]
+    if not target.get("authors") and extra.get("authors"):
+        target["authors"] = extra["authors"]
+    target["n_paragraphs"] = len(target["paragraphs"])
+    target["has_explicit_pids"] = target.get("has_explicit_pids") or extra.get("has_explicit_pids")
+
+
+def _attach_manifest(docs, manifest, warnings):
+    if not manifest:
+        return docs
+    by_doi = {}
+    for entry in manifest:
+        if entry.get("doi"):
+            by_doi[str(entry["doi"]).lower()] = entry
+    used = set()
+    for doc in docs:
+        entry = None
+        if doc.get("doi") and str(doc["doi"]).lower() in by_doi:
+            entry = by_doi[str(doc["doi"]).lower()]
+        if entry is None:
+            # filename match ("primary" / "secondary")
+            for cand in manifest:
+                fname = str(cand.get("file") or "").lower()
+                if fname and fname in str(doc.get("file") or "").lower():
+                    entry = cand
+                    break
+        if entry is None:
+            for cand in manifest:
+                if id(cand) not in used:
+                    entry = cand
+                    break
+        if entry is None:
+            continue
+        used.add(id(entry))
+        doc["source_id"] = entry.get("source_id") or doc.get("source_id")
+        doc["doi"] = doc.get("doi") or entry.get("doi")
+        doc["title"] = doc.get("title") or entry.get("title") or ""
+        if not doc.get("authors"):
+            doc["authors"] = _as_list(entry.get("authors"))
+        doc["license"] = doc.get("license") or entry.get("license") or ""
+        doc["sha256"] = entry.get("sha256")
+        doc["manifest_matched"] = True
+    return docs
+
+
+def _order_docs(docs):
+    def key(doc):
+        name = str(doc.get("file") or "").lower()
+        sid = str(doc.get("source_id") or "").lower()
+        if "secondary" in name or "secondary" in sid:
+            return (1, name)
+        if "primary" in name or "primary" in sid:
+            return (0, name)
+        return (0.5, name)
+
+    return sorted(docs, key=key)
+
+
+def _apply_root_metadata(docs, case, warnings):
+    """Root DOI/title/authors belong to paper 1. Never propagate them."""
+    if not docs:
+        return docs
+    first = docs[0]
+    root_doi = case.get("doi") if isinstance(case, dict) else None
+    if root_doi and not first.get("doi"):
+        first["doi"] = root_doi
+        first["metadata_source"] = "case.json root (paper 1 only)"
+    root_title = case.get("title") if isinstance(case, dict) else None
+    if root_title and not first.get("title"):
+        first["title"] = root_title
+    root_authors = case.get("authors") if isinstance(case, dict) else None
+    if root_authors and not first.get("authors"):
+        first["authors"] = _as_list(root_authors)
+    for doc in docs[1:]:
+        if doc.get("doi") and root_doi and str(doc["doi"]).lower() == str(root_doi).lower():
+            warnings.append("source %s shares the root DOI; treated as a separate view" % doc.get("source_id"))
+    return docs
