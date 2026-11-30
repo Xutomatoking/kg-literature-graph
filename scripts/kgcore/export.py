@@ -84,6 +84,23 @@ def _write_markdown(path, graph):
     lines.append("- edges by type: " + ", ".join("%s=%d" % kv for kv in stats["edges_by_type"].items()))
     lines.append("- edges by evidence strength: " + ", ".join("%s=%d" % kv for kv in stats["edges_by_strength"].items()))
     lines.append("")
+    degree = {}
+    for edge in graph["edges"]:
+        degree[edge["subject_id"]] = degree.get(edge["subject_id"], 0) + 1
+        degree[edge["object_id"]] = degree.get(edge["object_id"], 0) + 1
+    by_id = {node["id"]: node for node in graph["nodes"]}
+    top = sorted(degree.items(), key=lambda kv: (-kv[1], kv[0]))[:6]
+    if top:
+        lines.append("## Most connected nodes")
+        lines.append("")
+        lines.append("| node | type | degree | papers |")
+        lines.append("|---|---|---|---|")
+        for node_id, deg in top:
+            node = by_id.get(node_id, {})
+            lines.append("| %s | %s | %d | %s |" % (
+                md_escape(truncate(node.get("canonical", node_id), 60)),
+                node.get("type", ""), deg, ", ".join(node.get("source_ids") or [])))
+        lines.append("")
     lines.append("## Edges (first 40)")
     lines.append("")
     lines.append("| type | subject | object | evidence | source | paragraph |")

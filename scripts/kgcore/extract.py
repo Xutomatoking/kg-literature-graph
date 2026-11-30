@@ -274,9 +274,24 @@ def extract_document(doc: dict) -> list:
             if not re.search(r"[A-Za-z]", sentence):
                 continue
             canonical = norm_space(sentence)[:180]
-            mentions.append(_mention("Claim", sentence[:120], canonical, doc, para, sentence_a, sentence_b))
+            claim = _mention("Claim", sentence[:120], canonical, doc, para, sentence_a, sentence_b)
+            claim["voice"] = _voice(sentence)
+            mentions.append(claim)
 
     return mentions
+
+
+def _voice(sentence: str) -> str:
+    """Is this the authors' own claim, or a report of someone else's work?
+
+    The rubric asks exactly this ("区分作者自述与他人转述"), so the value is
+    stored on every Claim node instead of being left to prose.
+    """
+    if CITED_CUES.search(sentence):
+        return "cited_other"
+    if re.search(r"\b(we|our|this work|in this study|herein|here we)\b", sentence, re.I):
+        return "authors_own"
+    return "unknown"
 
 
 def _mention(etype, surface, canonical, doc, para, start, end):

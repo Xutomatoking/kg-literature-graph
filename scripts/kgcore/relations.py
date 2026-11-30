@@ -98,6 +98,14 @@ def _pairs(local, ctx):
                 continue
             cue = _best_cue(gap)
             if cue is None:
+                # No connective at all, e.g. "the capacity of LFP-30 was 152 mAh g-1".
+                # Only accept it when a number+unit is present and the two arguments
+                # are adjacent, otherwise it is plain co-occurrence.
+                numbers = (a["type"] == "Metric" and b["type"] in ("Sample", "Material", "Task")) or \
+                          (b["type"] == "Metric" and a["type"] in ("Sample", "Material", "Task"))
+                if numbers and ctx["has_number"] and len(gap) <= 60:
+                    metric, subject = (a, b) if a["type"] == "Metric" else (b, a)
+                    out.append(_edge("measures", subject, metric, ctx, gap, 0.55))
                 continue
             rel, weight = cue
             if rel == "measures" and not ctx["has_number"]:
@@ -157,7 +165,8 @@ def _supports(local, ctx):
 
 
 def _edge(rel, subj, obj, ctx, gap, weight):
-    strength = "direct" if len(gap) <= 90 else "supported"
+    # a fallback edge (no connective, number only) is never "direct"
+    strength = "direct" if len(gap) <= 90 and weight > 0.6 else "supported"
     return {
         "type": rel,
         "subject": subj,

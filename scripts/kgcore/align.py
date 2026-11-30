@@ -72,6 +72,10 @@ def build_nodes(mentions, documents):
             "n_mentions": len(group),
             "sources": sources,
         }
+        if etype == "Claim":
+            voices = [m.get("voice") for m in group if m.get("voice")]
+            if voices:
+                nodes[nid]["voice"] = max(set(voices), key=voices.count)
 
     merges, kept_separate = merge_ledger(nodes, mentions, documents)
     return nodes, merges, kept_separate

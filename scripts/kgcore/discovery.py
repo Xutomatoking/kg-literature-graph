@@ -141,7 +141,13 @@ def _sid_from_name(path: str) -> str:
 
 
 def _as_manifest(obj):
-    """Accept the several shapes a corpus manifest takes in the wild."""
+    """Accept the several shapes a corpus manifest takes in the wild.
+
+    A paper file also carries a DOI, so "has a doi" is not enough to be a
+    manifest. Anything with a ``paragraphs`` list is a paper, never a manifest.
+    """
+    if isinstance(obj, dict) and isinstance(obj.get("paragraphs"), list):
+        return []
     candidates = []
     if isinstance(obj, list):
         candidates = obj
@@ -151,12 +157,14 @@ def _as_manifest(obj):
                 candidates = obj[key]
                 break
         else:
-            if any(k in obj for k in ("doi", "license", "sha256", "hash")):
+            if "paragraphs" not in obj and any(k in obj for k in ("doi", "license", "sha256", "hash")):
                 candidates = [obj]
     cleaned = []
     for item in candidates:
         if not isinstance(item, dict):
             continue
+        if isinstance(item.get("paragraphs"), list):
+            continue  # a paper mistaken for a manifest entry
         if not any(k in item for k in ("doi", "sha256", "hash", "license", "source_id", "authors")):
             continue
         cleaned.append({

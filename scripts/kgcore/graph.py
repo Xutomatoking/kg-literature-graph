@@ -74,7 +74,63 @@ def build(corpus: dict, options: dict) -> dict:
         graph["edges"] = sorted(edges + conflicts,
                                 key=lambda e: (e["type"], e["subject_id"], e["object_id"], e["paragraph_id"]))
     graph["stats"] = _stats(nodes, graph["edges"], docs)
+    graph["comparisons"] = _comparisons(graph)
     return graph
+
+
+def _value_near(quote, metric):
+    import re
+    pattern = r"(\d+(?:\.\d+)?)\s*(?:%|mAh\s*g|mA\s*g|S\s*cm|nm|\u00b0C)?"
+    low = quote.lower()
+    idx = low.find(metric.lower())
+    window = quote[max(0, idx - 60): idx + 120] if idx >= 0 else quote
+    match = re.search(pattern, window)
+    return match.group(0).strip() if match else None
+
+
+def _comparisons(graph):
+    """One verdict per metric reported by both papers.
+
+    Across two independent papers the samples and conditions differ, so the
+    default is ``incomparable`` with the reason named. Values are never pooled,
+    and a differing number alone is never called a contradiction.
+    """
+    metrics = {n["id"]: n for n in graph["nodes"] if n["type"] == "Metric"}
+    per_metric = {}
+    for edge in graph["edges"]:
+        if edge["type"] != "measures":
+            continue
+        per_metric.setdefault(edge["object_id"], {}).setdefault(edge["source_id"], []).append(edge)
+
+    out = []
+    for metric_id, by_source in sorted(per_metric.items()):
+        if len(by_source) < 2:
+            continue
+        rows = []
+        for source_id, edges in sorted(by_source.items()):
+            best = max(edges, key=lambda e: e["confidence"])
+            rows.append({
+                "source_id": source_id,
+                "paragraph_id": best["paragraph_id"],
+                "quote": best["quote"],
+                "condition": best["condition"],
+                "value_text": _value_near(best["quote"], metrics[metric_id]["canonical"]),
+            })
+        conditions = {r["condition"] for r in rows if r["condition"]}
+        values = {r["value_text"] for r in rows if r["value_text"]}
+        if len(conditions) > 1:
+            verdict, reason = "incomparable", "different stated test conditions across papers"
+        elif len(values) > 1:
+            verdict, reason = "incomparable", "different sample instances; the numbers are not pooled"
+        else:
+            verdict, reason = "comparable", "same metric and same stated condition; values agree"
+        out.append({
+            "metric": metrics[metric_id]["canonical"],
+            "per_paper": rows,
+            "verdict": verdict,
+            "reason": reason,
+        })
+    return out
 
 
 def _ensure_metadata_paragraph(doc):

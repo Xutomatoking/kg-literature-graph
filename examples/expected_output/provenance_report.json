@@ -1,0 +1,53 @@
+{
+  "ok": true,
+  "quotes": {
+    "checked": 671,
+    "verified": 671,
+    "failed": 0,
+    "verified_pct": 100.0,
+    "method": "paragraph_text[char_start:char_end] == quote"
+  },
+  "counts": {
+    "nodes": 179,
+    "edges": 136,
+    "merges": 46,
+    "kept_separate": 2
+  },
+  "coverage": {
+    "node_types_present": {
+      "Researcher": 18,
+      "Material": 45,
+      "Method": 20,
+      "Task": 5,
+      "Metric": 20,
+      "Claim": 39
+    },
+    "node_types_missing": [],
+    "edge_types_present": {
+      "uses": 13,
+      "compares_with": 3,
+      "outperforms": 2,
+      "supports": 4,
+      "contradicts": 0
+    },
+    "edge_types_missing": [
+      "contradicts"
+    ],
+    "evidence_strength": {
+      "direct": 118,
+      "supported": 18
+    },
+    "per_source": {
+      "P1": {
+        "nodes": 94,
+        "edges": 55
+      },
+      "P2": {
+        "nodes": 131,
+        "edges": 81
+      }
+    }
+  },
+  "failures": [],
+  "n_failures": 0
+}

@@ -1,0 +1,450 @@
+{
+  "case_id": "case-demo-lfp",
+  "status": "success",
+  "task": "literature_knowledge_graph",
+  "summary": {
+    "n_documents": 2,
+    "n_nodes": 179,
+    "n_edges": 136,
+    "n_queries_executed": 3,
+    "nodes_by_type": {
+      "Claim": 39,
+      "Material": 45,
+      "Method": 20,
+      "Metric": 20,
+      "Paper": 2,
+      "Researcher": 18,
+      "Sample": 30,
+      "Task": 5
+    },
+    "edges_by_type": {
+      "authored_by": 18,
+      "compares_with": 3,
+      "instance_of": 83,
+      "measures": 13,
+      "outperforms": 2,
+      "supports": 4,
+      "uses": 13
+    },
+    "answer": "2 papers -> 179 nodes / 136 edges; 46 concept merges with recorded basis, 2 identity collisions deliberately kept apart; every node and edge carries a paragraph-level quote."
+  },
+  "graph": {
+    "path": "graph.json",
+    "nodes": "nodes.jsonl",
+    "edges": "edges.jsonl",
+    "edge_table": "edges.csv",
+    "graphml": "graph.graphml",
+    "readable": "graph.md",
+    "n_nodes": 179,
+    "n_edges": 136
+  },
+  "queries": {
+    "path": "queries.json",
+    "executed": 3,
+    "failed": 0,
+    "items": [
+      {
+        "query_id": "Q1",
+        "kind": "shared_methods",
+        "question": "两篇论文共享哪些方法，各自证据在哪？",
+        "executed": true,
+        "n_evidence": 18,
+        "n_undetermined": 0
+      },
+      {
+        "query_id": "Q2",
+        "kind": "material_identity",
+        "question": "两篇论文中的材料是否同一对象，能否合并？",
+        "executed": true,
+        "n_evidence": 44,
+        "n_undetermined": 0
+      },
+      {
+        "query_id": "Q3",
+        "kind": "comparable_claims",
+        "question": "跨篇结论是否可比，哪些存在冲突或不可比？",
+        "executed": true,
+        "n_evidence": 9,
+        "n_undetermined": 2
+      }
+    ]
+  },
+  "evidence": {
+    "report": "provenance_report.json",
+    "checked": 671,
+    "verified": 671,
+    "verified_pct": 100.0,
+    "locator_kind": "jats_paragraph_id"
+  },
+  "merge_decisions": {
+    "merged": 46,
+    "kept_separate": 2,
+    "ledger": "graph.json#merges"
+  },
+  "coverage": {
+    "node_types_present": {
+      "Researcher": 18,
+      "Material": 45,
+      "Method": 20,
+      "Task": 5,
+      "Metric": 20,
+      "Claim": 39
+    },
+    "node_types_missing": [],
+    "edge_types_present": {
+      "uses": 13,
+      "compares_with": 3,
+      "outperforms": 2,
+      "supports": 4,
+      "contradicts": 0
+    },
+    "edge_types_missing": [
+      "contradicts"
+    ],
+    "evidence_strength": {
+      "direct": 118,
+      "supported": 18
+    },
+    "per_source": {
+      "P1": {
+        "nodes": 94,
+        "edges": 55
+      },
+      "P2": {
+        "nodes": 131,
+        "edges": 81
+      }
+    }
+  },
+  "uncertainty": [
+    {
+      "query_id": "Q3",
+      "item": {
+        "metric": "capacity",
+        "per_paper": {
+          "P2": [
+            {
+              "value_text": "725 mAh g",
+              "condition": null,
+              "paragraph_id": "p5",
+              "quote": "The resulting Si@N-doped carbon exhibited an impressive reversible capacity of 725 mAh g−1 after 100 charge/discharge cycles at a current density of 420 mA g−1."
+            },
+            {
+              "value_text": "1",
+              "condition": null,
+              "paragraph_id": "p41",
+              "quote": "1C, corresponding to about 94% of the theoretical capacity of LiFePO4 (170 mAh g−1)."
+            }
+          ],
+          "P1": [
+            {
+              "value_text": "7",
+              "condition": null,
+              "paragraph_id": "p31",
+              "quote": "The LFP obtained at pH 7 exhibits the highest initial capacity (168 mAh g−1@C/10) and excellent cycle life (156 mAh g−1 at 50th cycle @C/3), indicating its optimal electrochemical performance compared with other pH vari…"
+            },
+            {
+              "value_text": "10",
+              "condition": null,
+              "paragraph_id": "p44",
+              "quote": "The nano-LFP particles showed excellent 10C performance with a capacity of over 130 mAh g−1."
+            },
+            {
+              "value_text": "4",
+              "condition": null,
+              "paragraph_id": "p33",
+              "quote": "Adding 10% citric acid (LFP-4) improves performance but still results in significant capacity fading."
+            }
+          ]
+        },
+        "conditions": {
+          "P2": [],
+          "P1": []
+        },
+        "comparable": false,
+        "reason": "different samples and/or test conditions; the numbers are not directly comparable"
+      }
+    },
+    {
+      "query_id": "Q3",
+      "item": {
+        "metric": "discharge capacity",
+        "per_paper": {
+          "P1": [
+            {
+              "value_text": "0%",
+              "condition": "from 0%",
+              "paragraph_id": "p33",
+              "quote": "As shown in , discharge capacity and cycle life increase with the amount of theoretical carbon content from 0% to 10%."
+            }
+          ],
+          "P2": [
+            {
+              "value_text": "30",
+              "condition": null,
+              "paragraph_id": "p41",
+              "quote": "LFP-30 delivers a discharge capacity of approximately 160 mAh g−1 at 0."
+            },
+            {
+              "value_text": "30",
+              "condition": null,
+              "paragraph_id": "p50",
+              "quote": "Electrochemically, LFP-30 delivered a reversible discharge capacity of approximately 160 mAh g−1 at 0."
+            },
+            {
+              "value_text": "130 mAh g",
+              "condition": null,
+              "paragraph_id": "p44",
+              "quote": "The electrode maintains a discharge capacity of approximately 130 mAh g−1 after 381 cycles, demonstrating sustained electrochemical activity during prolonged cycling."
+            }
+          ]
+        },
+        "conditions": {
+          "P1": [
+            "from 0%"
+          ],
+          "P2": []
+        },
+        "comparable": false,
+        "reason": "different samples and/or test conditions; the numbers are not directly comparable"
+      }
+    },
+    {
+      "kind": "not_merged",
+      "surface": "cathode material",
+      "reason": "the material class is shared, but each paper's sample codes describe different physical specimens; measurements and conditions stay per paper"
+    },
+    {
+      "kind": "not_merged",
+      "surface": "LiFePO4",
+      "reason": "the material class is shared, but each paper's sample codes describe different physical specimens; measurements and conditions stay per paper"
+    },
+    {
+      "kind": "input_warning",
+      "detail": "merged duplicate view of P1 (primary-publisher.xml + material.json)"
+    },
+    {
+      "kind": "input_warning",
+      "detail": "merged duplicate view of P2 (secondary-publisher.xml + material.json)"
+    },
+    {
+      "kind": "input_warning",
+      "detail": "merged duplicate view of P1 (primary-publisher.xml + primary-material.json)"
+    },
+    {
+      "kind": "input_warning",
+      "detail": "merged duplicate view of P2 (secondary-publisher.xml + secondary-material.json)"
+    }
+  ],
+  "limitations": [
+    "evidence is bound to the organizers' paragraph ids; PDF page numbers are not available and are not invented",
+    "figures/tables are captured only through their captions; pixel-level data and supplementary files are out of scope",
+    "relation recall is bounded by the cue lexicon; relations without an in-sentence cue stay unasserted"
+  ],
+  "change_log": {
+    "mode": "full_build",
+    "stable_ids": "node ids are content-addressed; adding a paper does not renumber existing nodes",
+    "renumbering": "none",
+    "added_documents": [
+      "P1",
+      "P2"
+    ]
+  },
+  "artifacts": {
+    "discovery_report": "discovery_report.json",
+    "coverage_report": "coverage_report.json",
+    "result": "result.json"
+  },
+  "contract": {
+    "case_id": "case-demo-lfp",
+    "status": "success",
+    "main_result": {
+      "n_documents": 2,
+      "n_nodes": 179,
+      "n_edges": 136,
+      "n_queries_executed": 3,
+      "nodes_by_type": {
+        "Claim": 39,
+        "Material": 45,
+        "Method": 20,
+        "Metric": 20,
+        "Paper": 2,
+        "Researcher": 18,
+        "Sample": 30,
+        "Task": 5
+      },
+      "edges_by_type": {
+        "authored_by": 18,
+        "compares_with": 3,
+        "instance_of": 83,
+        "measures": 13,
+        "outperforms": 2,
+        "supports": 4,
+        "uses": 13
+      },
+      "answer": "2 papers -> 179 nodes / 136 edges; 46 concept merges with recorded basis, 2 identity collisions deliberately kept apart; every node and edge carries a paragraph-level quote."
+    },
+    "knowledge_graph": {
+      "path": "graph.json",
+      "nodes": "nodes.jsonl",
+      "edges": "edges.jsonl",
+      "edge_table": "edges.csv",
+      "graphml": "graph.graphml",
+      "readable": "graph.md",
+      "n_nodes": 179,
+      "n_edges": 136
+    },
+    "evidence": "case-demo-lfp",
+    "queries": {
+      "path": "queries.json",
+      "executed": 3,
+      "failed": 0,
+      "items": [
+        {
+          "query_id": "Q1",
+          "kind": "shared_methods",
+          "question": "两篇论文共享哪些方法，各自证据在哪？",
+          "executed": true,
+          "n_evidence": 18,
+          "n_undetermined": 0
+        },
+        {
+          "query_id": "Q2",
+          "kind": "material_identity",
+          "question": "两篇论文中的材料是否同一对象，能否合并？",
+          "executed": true,
+          "n_evidence": 44,
+          "n_undetermined": 0
+        },
+        {
+          "query_id": "Q3",
+          "kind": "comparable_claims",
+          "question": "跨篇结论是否可比，哪些存在冲突或不可比？",
+          "executed": true,
+          "n_evidence": 9,
+          "n_undetermined": 2
+        }
+      ]
+    },
+    "uncertainty": [
+      {
+        "query_id": "Q3",
+        "item": {
+          "metric": "capacity",
+          "per_paper": {
+            "P2": [
+              {
+                "value_text": "725 mAh g",
+                "condition": null,
+                "paragraph_id": "p5",
+                "quote": "The resulting Si@N-doped carbon exhibited an impressive reversible capacity of 725 mAh g−1 after 100 charge/discharge cycles at a current density of 420 mA g−1."
+              },
+              {
+                "value_text": "1",
+                "condition": null,
+                "paragraph_id": "p41",
+                "quote": "1C, corresponding to about 94% of the theoretical capacity of LiFePO4 (170 mAh g−1)."
+              }
+            ],
+            "P1": [
+              {
+                "value_text": "7",
+                "condition": null,
+                "paragraph_id": "p31",
+                "quote": "The LFP obtained at pH 7 exhibits the highest initial capacity (168 mAh g−1@C/10) and excellent cycle life (156 mAh g−1 at 50th cycle @C/3), indicating its optimal electrochemical performance compared with other pH vari…"
+              },
+              {
+                "value_text": "10",
+                "condition": null,
+                "paragraph_id": "p44",
+                "quote": "The nano-LFP particles showed excellent 10C performance with a capacity of over 130 mAh g−1."
+              },
+              {
+                "value_text": "4",
+                "condition": null,
+                "paragraph_id": "p33",
+                "quote": "Adding 10% citric acid (LFP-4) improves performance but still results in significant capacity fading."
+              }
+            ]
+          },
+          "conditions": {
+            "P2": [],
+            "P1": []
+          },
+          "comparable": false,
+          "reason": "different samples and/or test conditions; the numbers are not directly comparable"
+        }
+      },
+      {
+        "query_id": "Q3",
+        "item": {
+          "metric": "discharge capacity",
+          "per_paper": {
+            "P1": [
+              {
+                "value_text": "0%",
+                "condition": "from 0%",
+                "paragraph_id": "p33",
+                "quote": "As shown in , discharge capacity and cycle life increase with the amount of theoretical carbon content from 0% to 10%."
+              }
+            ],
+            "P2": [
+              {
+                "value_text": "30",
+                "condition": null,
+                "paragraph_id": "p41",
+                "quote": "LFP-30 delivers a discharge capacity of approximately 160 mAh g−1 at 0."
+              },
+              {
+                "value_text": "30",
+                "condition": null,
+                "paragraph_id": "p50",
+                "quote": "Electrochemically, LFP-30 delivered a reversible discharge capacity of approximately 160 mAh g−1 at 0."
+              },
+              {
+                "value_text": "130 mAh g",
+                "condition": null,
+                "paragraph_id": "p44",
+                "quote": "The electrode maintains a discharge capacity of approximately 130 mAh g−1 after 381 cycles, demonstrating sustained electrochemical activity during prolonged cycling."
+              }
+            ]
+          },
+          "conditions": {
+            "P1": [
+              "from 0%"
+            ],
+            "P2": []
+          },
+          "comparable": false,
+          "reason": "different samples and/or test conditions; the numbers are not directly comparable"
+        }
+      },
+      {
+        "kind": "not_merged",
+        "surface": "cathode material",
+        "reason": "the material class is shared, but each paper's sample codes describe different physical specimens; measurements and conditions stay per paper"
+      },
+      {
+        "kind": "not_merged",
+        "surface": "LiFePO4",
+        "reason": "the material class is shared, but each paper's sample codes describe different physical specimens; measurements and conditions stay per paper"
+      },
+      {
+        "kind": "input_warning",
+        "detail": "merged duplicate view of P1 (primary-publisher.xml + material.json)"
+      },
+      {
+        "kind": "input_warning",
+        "detail": "merged duplicate view of P2 (secondary-publisher.xml + material.json)"
+      },
+      {
+        "kind": "input_warning",
+        "detail": "merged duplicate view of P1 (primary-publisher.xml + primary-material.json)"
+      },
+      {
+        "kind": "input_warning",
+        "detail": "merged duplicate view of P2 (secondary-publisher.xml + secondary-material.json)"
+      }
+    ]
+  }
+}
