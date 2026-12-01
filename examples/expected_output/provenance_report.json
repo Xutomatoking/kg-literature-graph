@@ -1,50 +1,51 @@
 {
   "ok": true,
   "quotes": {
-    "checked": 612,
-    "verified": 612,
+    "checked": 658,
+    "verified": 658,
     "failed": 0,
     "verified_pct": 100.0,
     "method": "paragraph_text[char_start:char_end] == quote"
   },
   "counts": {
-    "nodes": 179,
-    "edges": 77,
-    "merges": 46,
+    "nodes": 214,
+    "edges": 63,
+    "merges": 47,
     "kept_separate": 2
   },
   "coverage": {
     "node_types_present": {
       "Researcher": 18,
-      "Material": 45,
-      "Method": 20,
-      "Task": 5,
-      "Metric": 20,
-      "Claim": 39
+      "Material": 47,
+      "Method": 21,
+      "Task": 6,
+      "Metric": 22,
+      "Claim": 52
     },
     "node_types_missing": [],
     "edge_types_present": {
-      "uses": 13,
-      "compares_with": 3,
-      "outperforms": 2,
-      "supports": 4,
+      "uses": 12,
+      "compares_with": 1,
+      "outperforms": 0,
+      "supports": 6,
       "contradicts": 0
     },
     "edge_types_missing": [
+      "outperforms",
       "contradicts"
     ],
     "evidence_strength": {
-      "direct": 59,
-      "supported": 18
+      "direct": 52,
+      "supported": 11
     },
     "per_source": {
       "P1": {
-        "nodes": 94,
-        "edges": 35
+        "nodes": 107,
+        "edges": 25
       },
       "P2": {
-        "nodes": 131,
-        "edges": 42
+        "nodes": 154,
+        "edges": 38
       }
     }
   },

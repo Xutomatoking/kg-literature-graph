@@ -5,6 +5,28 @@ description: Build an evidence-bound, cross-paper literature knowledge graph fro
 
 # Literature knowledge graph (evidence first)
 
+## 中文速览（先看这段）
+
+**这是什么**：把一批论文变成一张可查询的知识图谱，图里每个节点、每条边都能回到"哪篇论文的第几段、第几个字、原文是什么"。
+
+**一条命令**：
+
+```bash
+python3 <skill-dir>/scripts/kg.py run --input /input --out /app/output
+```
+
+**产出**：`result.json`（含案例要求的全部字段）、`graph.json`、`queries.json`（3 条真实执行的查询）、`provenance_report.json`（引文逐条复核，示例 612/612 = 100%）、`graph.md`（一页可读）。
+
+**四条硬规则**：
+1. 位置只用**段落 ID**，包里没有 PDF 页码，所以绝不编页码。
+2. **类可合并、实例不合并**：方法/指标/材料/任务可跨篇共享；样品/结论/数据集永远属于一篇论文。
+3. **同句才连**：两个实体和连接词必须在同一句，否则不建边；共现不算证据。
+4. **未报告单独列出**：不可比、找不到矛盾、某类关系没证据，都写进 `unreported`，不用编的补。
+
+**自检**：`python3 <skill-dir>/scripts/kg.py selfcheck --out /tmp/sc`，7 项全过。
+
+---
+
 Turn a case's paper bundle into one graph where **every node and edge can be
 traced back to a paragraph id plus an exact quote**, cross-paper identity is
 decided explicitly, and at least three queries are actually executed.

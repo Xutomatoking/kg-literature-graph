@@ -4,6 +4,23 @@ The brief asks for "至少 3 个真实查询，展示结果子图、支撑证据
 The skill ships three queries that only a correctly aligned cross-paper graph can
 answer, and they run automatically on every `run`.
 
+## Evidence policy: direct by default
+
+Weak edges (`evidence_strength: supported`) stay in the graph and in every export,
+but **default answers use `direct` evidence only**. Each result reports the policy:
+
+```json
+"evidence_policy": {
+  "default": "direct_only",
+  "include_supported": false,
+  "supported_edges_in_graph": 11,
+  "note": "supported edges stay in the graph and in exports; they are excluded from default answers"
+}
+```
+
+To include them on purpose: `python3 scripts/kg.py query --include-supported`.
+This keeps a weak edge auditable without letting it answer a question by default.
+
 ## Built-in queries
 
 | id | kind | question | why it is a real test of the graph |

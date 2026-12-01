@@ -9,7 +9,7 @@
     "id": {"type": "string", "pattern": "^E:[a-z_]+:[a-z0-9]+$"},
     "type": {
       "type": "string",
-      "enum": ["uses", "measures", "outperforms", "compares_with", "supports", "contradicts", "instance_of", "authored_by"]
+      "enum": ["uses", "has_metric", "outperforms", "compares_with", "supports", "contradicts", "instance_of", "authored_by"]
     },
     "subject_id": {"type": "string"},
     "object_id": {"type": "string"},

@@ -1,5 +1,23 @@
 # literature-knowledge-graph
 
+## 中文速览
+
+把一批论文变成可查询的知识图谱：**每个节点、每条边都能回到段落 ID + 原文片段**，而且引文由程序切片复核，不是模型写出来的。
+
+```bash
+python3 scripts/kg.py run --input examples/case_demo --out /tmp/kg-out
+python3 scripts/kg.py selfcheck --out /tmp/kg-sc     # 7 项自检
+```
+
+- **不依赖大模型**：抽取阶段 0 次模型调用，同一输入两次运行结果字节一致。
+- **类与实例分离**：`LiFePO4` 是共享的材料类；`LFP-20`、`LFP-30` 是各自论文的样品，永不合并。
+- **不编造**：查不到、不可比、没有矛盾，全部写进 `unreported` 与 `undetermined`。
+- **可回查**：`provenance_report.json` 重新切分每条引文并逐字比对，示例 612/612 = 100%。
+
+方法细节见 `docs/`（实体关系定义、证据规范、合并策略、查询指南、异常处理、鲁棒性测试）。
+
+---
+
 A runnable, deterministic skill that turns a bundle of research papers into a
 **queryable knowledge graph whose every node and edge carries a paragraph-level
 quote**. Built for the Bohrium Product Arena "文献知识图谱构建" track, usable by

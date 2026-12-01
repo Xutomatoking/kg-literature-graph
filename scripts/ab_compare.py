@@ -16,7 +16,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-REQUIRED_EDGE_TYPES = ("uses", "measures", "outperforms", "compares_with", "supports")
+REQUIRED_EDGE_TYPES = ("uses", "has_metric", "outperforms", "compares_with", "supports")
 
 
 def load(directory, name):

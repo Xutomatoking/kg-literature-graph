@@ -18,7 +18,7 @@ collect a partial deliverable.
 | 10 | shared material class, different specimens | class + instance nodes | class merges, instances stay separate | `kept_separate` with `rule: CLASS_VS_INSTANCE` |
 | 11 | sentence has entities but no relation cue | cue regex misses | no edge | `coverage.edge_types_missing` names the gap |
 | 12 | relation cue present, arguments missing/ambiguous | type compatibility fails | no edge, no guess | `undetermined` in the relevant query |
-| 13 | metric appears without a number | `measures` needs a number+unit | no `measures` edge | `coverage.edge_types_missing: measures` |
+| 13 | metric appears without a number | `has_metric` needs a number+unit | no `has_metric` edge | `coverage.edge_types_missing: has_metric` |
 | 14 | query returns nothing | empty traversal | `executed: true`, empty result, reason recorded | `undetermined: [{reason: "no node matched"}]` |
 | 15 | quote fails re-slicing (bug or hand edit) | validator compares strings | `status: partial`, failure listed | `provenance_report.failures[]` |
 | 16 | output_contract field the skill cannot map | synonym table miss | field left out of `contract` and listed | `contract_report.unmapped: [...]` |

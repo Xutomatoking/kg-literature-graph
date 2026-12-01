@@ -63,6 +63,18 @@ METHODS = {
     "western blot": "Western blot", "flow cytometry": "flow cytometry",
     "cryo-em": "cryo-EM", "saxs": "SAXS", "waxs": "WAXS",
     "confocal microscopy": "confocal microscopy", "mass spectrometry": "mass spectrometry",
+    # cross-domain additions: high-frequency, low-ambiguity technique names
+    "pcr": "PCR", "qpcr": "qPCR", "rt-pcr": "RT-PCR", "rna-seq": "RNA sequencing",
+    "whole-genome sequencing": "whole-genome sequencing", "immunohistochemistry": "immunohistochemistry",
+    "immunostaining": "immunostaining", "transfection": "transfection",
+    "crispr-cas9": "CRISPR-Cas9", "crispr": "CRISPR", "gene editing": "gene editing",
+    "western blotting": "Western blot", "chromatography": "chromatography",
+    "electrophoresis": "electrophoresis", "centrifugation": "centrifugation",
+    "cell culture": "cell culture", "titration": "titration",
+    "neutron scattering": "neutron scattering", "nanoindentation": "nanoindentation",
+    "tensile test": "tensile test", "rheology": "rheology", "ellipsometry": "ellipsometry",
+    "photolithography": "photolithography", "etching": "etching", "sintering": "sintering",
+    "metagenomic sequencing": "metagenomic sequencing", "flow cytometry": "flow cytometry",
 }
 
 METRICS = {
@@ -88,6 +100,11 @@ METRICS = {
     "thermal conductivity": "thermal conductivity", "onset temperature": "onset temperature",
     "polarization": "polarization", "energy efficiency": "energy efficiency",
     "round-trip efficiency": "round-trip efficiency", "capacity": "capacity",
+    # cross-domain additions
+    "ec50": "EC50", "titer": "titer", "viability": "viability",
+    "expression level": "expression level", "fold change": "fold change",
+    "hazard ratio": "hazard ratio", "odds ratio": "odds ratio",
+    "throughput": "throughput", "purity": "purity", "sensitivity": "sensitivity",
 }
 
 TASKS = {
@@ -101,6 +118,11 @@ TASKS = {
     "half-cell test": "half-cell test", "full-cell test": "full-cell test",
     "impedance measurement": "impedance measurement", "thermal stability test": "thermal stability test",
     "aging test": "aging test", "storage test": "storage test",
+    # cross-domain additions
+    "knockout": "gene knockout", "knockdown": "gene knockdown",
+    "sequencing": "sequencing", "clinical trial": "clinical trial",
+    "cohort study": "cohort study", "meta-analysis": "meta-analysis",
+    "screening": "screening", "calibration": "calibration", "validation": "validation",
 }
 
 MATERIAL_NOUNS = {
@@ -116,6 +138,11 @@ MATERIAL_NOUNS = {
     "lifepo4": "LiFePO4", "lfp": "LiFePO4", "ncm": "NCM", "nca": "NCA",
     "lco": "LiCoO2", "lmo": "LiMn2O4", "litfsi": "LiTFSI", "lipf6": "LiPF6",
     "oxide": "oxide", "sulfide": "sulfide", "phosphate": "phosphate",
+    # cross-domain additions: things that are unambiguously material/biological objects
+    "protein": "protein", "antibody": "antibody", "enzyme": "enzyme",
+    "cell line": "cell line", "tissue": "tissue", "catalyst": "catalyst",
+    "quantum dot": "quantum dot", "zeolite": "zeolite", "scaffold": "scaffold",
+    "biomaterial": "biomaterial", "gene": "gene", "plasmid": "plasmid",
 }
 
 ELEMENTS = set("""H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu
@@ -126,7 +153,8 @@ FORMULA_TOKEN = re.compile(r"(?:[A-Z][a-z]?\d*(?:\.\d+)?)+")
 COMPOSITE_RE = re.compile(r"\b[A-Z][A-Za-z0-9]{1,6}/[A-Z][A-Za-z0-9]{1,6}\b")
 
 CLAIM_CUES = re.compile(
-    r"\b(we (?:show|demonstrate|report|find|propose|present|conclude|attribute)|"
+    r"\b(we (?:show|demonstrate|report|find|propose|present|conclude|attribute|review|summari[sz]e|discuss)|"
+    r"(?:this|the present) (?:review|study|work|paper)|here we|"
     r"(?:these|our|the) (?:results|findings|data) (?:show|suggest|indicate|demonstrate|confirm)|"
     r"(?:this|it) (?:indicates?|suggests?|demonstrates?|confirms?|reveals?)|"
     r"indicating that|suggesting that|demonstrating that|confirming that|revealing that|"
@@ -138,7 +166,9 @@ CITED_CUES = re.compile(
 
 SAMPLE_PATTERNS = [
     re.compile(r"\b(?:pristine|as-prepared|as-synthesised|as-synthesized|modified|coated|doped|spent|commercial|recycled|regenerated)\s+([A-Z][A-Za-z0-9/\-]{1,10})\b"),
-    re.compile(r"\b([A-Z][A-Za-z0-9/\-]{1,10})\s+(?:sample|electrode|cathode|anode)\b"),
+    # a specimen name must look like a code: it carries a digit or a hyphen.
+    # Without that guard "Improving cathode" (a truncated gerund phrase) becomes a sample.
+    re.compile(r"\b([A-Z][A-Za-z0-9]{0,9}[-\u2013][A-Za-z0-9\-]{1,8}|\d*[A-Z]{1,3}\d{1,3})\s+(?:sample|electrode|cathode|anode)\b"),
     re.compile(r"\b(?:sample|specimen)\s+([A-Z]{1,3}[-]?\d{1,3})\b"),
     # laboratory sample codes such as LFP-30 / S2-800, which carry the identity
     # that a bare material name would otherwise collapse away
@@ -216,7 +246,61 @@ def _alias_map(text: str):
     return alias
 
 
-def extract_document(doc: dict) -> list:
+MATERIAL_QUANTITY = re.compile(
+    r"\s*(?:content|loading|amount|fraction|ratio|percentage|wt\s*%|mass\s*fraction)", re.I)
+
+
+def _material_span(text, start, end):
+    """Return (start, end) for a material mention, or None when it is not one.
+
+    Two corrections learned from reviewing real edges:
+    * "carbon content" is a quantity, not the material carbon;
+    * "Si@N-doped carbon" must not be truncated to "carbon";
+    * "PF6" lifted out of "[BMIM][PF6]" is a fragment, not a material.
+    """
+    if MATERIAL_QUANTITY.match(text, end):
+        return None
+    if start > 0 and text[start - 1] == "[":
+        return None
+    new_start = start
+    for _ in range(2):
+        left = text[:new_start].rstrip()
+        if not left or not (left[-1].isalnum() or left[-1] in "@)]"):
+            break
+        token_start = len(left)
+        while token_start > 0 and not left[token_start - 1].isspace():
+            token_start -= 1
+        token = left[token_start:]
+        if not ("-" in token or "@" in token or "\u2013" in token):
+            break
+        new_start = token_start
+    return new_start, end
+
+
+# 编号型专名：TpCas1 / BRCA1 / p53（后者需上下文，暂不覆盖）。
+# 只在"全文出现 ≥3 次且不在词表里"时才收，避免误收 Fig/Table 这类常见词。
+IDENTIFIER = re.compile(r"\b(?:[A-Z][a-z]+[A-Z][A-Za-z0-9]{0,12}|[A-Z]{2,6}\d{1,3}[A-Za-z]?)\b")
+IDENT_STOPLIST = {"fig", "table", "eq", "ref", "supplementary", "min", "max"}
+
+
+def collect_identifiers(documents) -> set:
+    """Corpus-level proper-noun candidates that recur at least three times."""
+    counts = {}
+    for doc in documents:
+        for para in doc.get("paragraphs", []):
+            for match in IDENTIFIER.finditer(para["text"]):
+                token = match.group(0)
+                counts[token] = counts.get(token, 0) + 1
+    keep = set()
+    for token, count in counts.items():
+        low = token.lower()
+        if count < 3 or low in IDENT_STOPLIST or low in REGISTRY:
+            continue
+        keep.add(token)
+    return keep
+
+
+def extract_document(doc: dict, identifiers=None) -> list:
     mentions = []
     occupied = {}
     alias = {}
@@ -239,11 +323,25 @@ def extract_document(doc: dict) -> list:
             if len(surface) < 2:
                 continue
             for a, b in find_spans(text, surface):
+                if etype == "Material":
+                    span = _material_span(text, a, b)
+                    if span is None:
+                        continue
+                    if span[0] != a:
+                        # "Si@N-doped carbon" is a specific specimen, not the carbon class:
+                        # record it as a Sample so it cannot be confused with bare "carbon"
+                        surface = norm_space(text[span[0]:span[1]]).lower()
+                        _add(mentions, occupied, para, "Sample", surface, span[0], span[1], doc)
+                        continue
+                    a, b = span
                 _add(mentions, occupied, para, etype, canonical, a, b, doc)
 
         for m in FORMULA_TOKEN.finditer(text):
             surface = m.group(0)
             if len(surface) < 3:
+                continue
+            # "IC50" parses as I + C + 50 but is a metric, not a compound
+            if surface.lower() in REGISTRY:
                 continue
             parsed = _parse_formula(surface)
             if not parsed:
@@ -264,6 +362,13 @@ def extract_document(doc: dict) -> list:
         for short, (etype, canonical) in alias.items():
             for a, b in find_spans(text, short):
                 _add(mentions, occupied, para, etype, canonical, a, b, doc)
+
+        if identifiers:
+            for token in identifiers:
+                if token.lower() in REGISTRY:
+                    continue
+                for a, b in find_spans(text, token, whole_word=False):
+                    _add(mentions, occupied, para, "Material", token.lower(), a, b, doc)
 
         for sentence_a, sentence_b in split_sentences(text):
             sentence = text[sentence_a:sentence_b]

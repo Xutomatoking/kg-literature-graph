@@ -38,14 +38,32 @@ def default_queries(graph):
     ]
 
 
+def _visible(graph, spec):
+    """Default answers use direct evidence only; supported edges need opting in."""
+    if spec.get("include_supported"):
+        return graph["edges"]
+    return [e for e in graph["edges"] if e.get("evidence_strength") != "supported"]
+
+
+def _policy(graph, spec):
+    hidden = sum(1 for e in graph["edges"] if e.get("evidence_strength") == "supported")
+    return {
+        "default": "direct_only",
+        "include_supported": bool(spec.get("include_supported")),
+        "supported_edges_in_graph": hidden,
+        "note": "supported edges stay in the graph and in exports; they are excluded from default answers",
+    }
+
+
 def _shared_methods(graph, spec):
     methods = [n for n in graph["nodes"] if n["type"] == "Method"]
+    edges = _visible(graph, spec)
     shared = [n for n in methods if len(n["source_ids"]) >= 2]
     result = []
     for node in sorted(shared, key=lambda n: n["canonical"]):
         evidence = []
         for src in node["source_ids"]:
-            edge = _first_edge(graph, node["id"], src, ("uses", "measures"))
+            edge = _first_edge(edges, node["id"], src, ("uses", "has_metric"))
             evidence.append({
                 "source_id": src,
                 "paragraph_id": edge["paragraph_id"] if edge else node["sources"][0]["paragraph_id"],
@@ -60,6 +78,10 @@ def _shared_methods(graph, spec):
             "evidence": evidence,
             "merge_basis": _basis_for(graph, node["id"]),
         })
+    names = [row["method"] for row in result[:6]]
+    answer = ("两篇共享 %d 个方法：%s%s。每个方法都给出两篇各自的段落级证据。"
+              % (len(result), "、".join(names), " 等" if len(result) > 6 else "")
+              if result else "两篇没有共享的方法。")
     return {
         "query_id": spec.get("id", "Q1"),
         "kind": "shared_methods",
@@ -67,9 +89,11 @@ def _shared_methods(graph, spec):
         "question_en": spec.get("question_en"),
         "executed": True,
         "result": {
+            "answer": answer,
             "n_shared_methods": len(result),
             "shared_methods": result,
             "n_methods_total": len(methods),
+            "evidence_policy": _policy(graph, spec),
         },
         "evidence": [e for row in result for e in row["evidence"]],
         "undetermined": [],
@@ -94,6 +118,7 @@ def _material_identity(graph, spec):
             "material_class": node["canonical"],
             "node_id": node["id"],
             "papers": node["source_ids"],
+            "n_mentions": node.get("n_mentions", 0),
             "same_physical_object": False,
             "decision": "merge_class_only",
             "reason": "same material class, but each paper reports its own samples/conditions; values are not pooled",
@@ -101,8 +126,19 @@ def _material_identity(graph, spec):
             "evidence": node["sources"][:2],
         })
     do_not_merge = [
-        row for row in graph.get("kept_separate", []) if row.get("rule") == "INSTANCE_ISOLATION"
+        row for row in graph.get("kept_separate", [])
+        if row.get("rule") in ("INSTANCE_ISOLATION", "CLASS_VS_INSTANCE")
     ]
+    if rows:
+        # pick the class that actually carries per-paper samples, not the alphabetically first
+        top = max(rows, key=lambda r: (len(r.get("per_paper_instances") or {}), r.get("n_mentions", 0)))
+        instances = top.get("per_paper_instances") or {}
+        detail = "；".join("%s 的样品 %s" % (k, "、".join(v[:3])) for k, v in instances.items()) or "未抽到具体样品名"
+        answer = ("共享 %d 个材料类，其中 %s 在两篇都有出现（%s）。"
+                  "材料类可以共享一个节点，但各篇的样品与数值不可合并。"
+                  % (len(rows), top["material_class"], detail))
+    else:
+        answer = "未发现跨篇共享材料类。"
     return {
         "query_id": spec.get("id", "Q2"),
         "kind": "material_identity",
@@ -110,11 +146,11 @@ def _material_identity(graph, spec):
         "question_en": spec.get("question_en"),
         "executed": True,
         "result": {
+            "answer": answer,
             "n_shared_classes": len(rows),
             "shared_classes": rows,
             "do_not_merge": do_not_merge,
-            "answer": ("材料类可以共享一个节点；两篇论文各自的样品/条件必须保持独立，"
-                       "因此不能把两篇的数值合并成一个结论。" if rows else "未发现跨篇共享材料类。"),
+            "evidence_policy": _policy(graph, spec),
             "answer_en": ("The material class may share a node; per-paper samples and conditions stay distinct, "
                           "so their values must not be pooled into one conclusion." if rows else
                           "No shared material class was found across the papers."),
@@ -125,6 +161,23 @@ def _material_identity(graph, spec):
             "sample identity is decided from surface wording; a paper that renames its sample without a cue is kept separate",
         ],
     }
+
+
+def _hidden_metrics(graph, spec):
+    """Metrics whose only cross-paper evidence is a weak edge, excluded by default."""
+    if spec.get("include_supported"):
+        return []
+    strong, weak = {}, {}
+    for edge in graph["edges"]:
+        if edge["type"] != "has_metric":
+            continue
+        target = strong if edge.get("evidence_strength") != "supported" else weak
+        target.setdefault(edge["object_id"], set()).add(edge["source_id"])
+    return sorted(
+        node["canonical"]
+        for node in graph["nodes"]
+        if node["id"] in weak and node["id"] not in strong and len(weak[node["id"]]) >= 2
+    )
 
 
 def _comparable_claims(graph, spec):
@@ -139,8 +192,8 @@ def _comparable_claims(graph, spec):
         if len(metric["source_ids"]) < 2:
             continue
         per_paper = {}
-        for edge in graph["edges"]:
-            if edge["type"] != "measures" or edge["object_id"] != metric["id"]:
+        for edge in _visible(graph, spec):
+            if edge["type"] != "has_metric" or edge["object_id"] != metric["id"]:
                 continue
             bucket = per_paper.setdefault(edge["source_id"], [])
             bucket.append({
@@ -159,6 +212,14 @@ def _comparable_claims(graph, spec):
                 "reason": "different samples and/or test conditions; the numbers are not directly comparable",
             })
 
+    metric_names = [row["metric"] for row in metric_rows[:5]]
+    hidden = _hidden_metrics(graph, spec)
+    answer = ("两篇都测到 %d 个相同指标（%s），但数值来自不同样品与测试条件，判定不可比；"
+              "可共享的只是方法/指标这一层，不是数值层。"
+              % (len(metric_rows), "、".join(metric_names))) if metric_rows else "未发现两篇都测量且可并置的指标。"
+    if hidden and not spec.get("include_supported"):
+        answer += "另有 %d 个指标（%s）只有较弱证据，默认未计入，可用 --include-supported 查看。" % (
+            len(hidden), "、".join(hidden[:5]))
     return {
         "query_id": spec.get("id", "Q3"),
         "kind": "comparable_claims",
@@ -166,11 +227,10 @@ def _comparable_claims(graph, spec):
         "question_en": spec.get("question_en"),
         "executed": True,
         "result": {
+            "answer": answer,
             "claims_by_paper": {k: len(v) for k, v in by_source.items()},
             "metrics_seen_in_both": metric_rows,
-            "answer": ("两篇论文在同一指标上的数值来自不同样品与测试条件，不能合并为一个结论；"
-                       "可比较的只是【同一方法/同一指标】这一层，不是数值层。" if metric_rows else
-                       "未发现两篇都测量且可并置的指标。"),
+            "evidence_policy": _policy(graph, spec),
             "answer_en": ("Values for the same metric come from different samples and test conditions and are not "
                           "pooled; only the method/metric layer is shared, not the numbers." if metric_rows else
                           "No metric measured in both papers could be aligned."),
@@ -254,8 +314,8 @@ def _unsupported(graph, spec, reason="unsupported query kind"):
     }
 
 
-def _first_edge(graph, node_id, source_id, types):
-    for edge in graph["edges"]:
+def _first_edge(edges, node_id, source_id, types):
+    for edge in edges:
         if edge["source_id"] != source_id or edge["type"] not in types:
             continue
         if edge["subject_id"] == node_id or edge["object_id"] == node_id:

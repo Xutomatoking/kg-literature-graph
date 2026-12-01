@@ -8,7 +8,7 @@ stealing the subject role from the actual sample.
 Precision guards kept from the stricter experiment:
 * no cue between the arguments -> no edge;
 * same-sentence requirement is absolute;
-* a "measures" edge needs a reported number in the sentence;
+* a "has_metric" edge needs a reported number in the sentence;
 * ``supports`` is emitted once per claim, from the metric/method in that sentence.
 """
 
@@ -21,12 +21,19 @@ from .util import norm_space, split_sentences
 
 REL_TYPES = {
     "uses": {"zh": "使用", "subject": ("Sample", "Material", "Task"), "object": ("Method",), "symmetric": False},
-    "measures": {"zh": "测量", "subject": ("Sample", "Material", "Task"), "object": ("Metric",), "symmetric": False},
+    "has_metric": {"zh": "指标取值", "subject": ("Sample", "Material", "Task"), "object": ("Metric",), "symmetric": False},
     "outperforms": {"zh": "优于", "subject": ("Sample", "Material"), "object": ("Sample", "Material"), "symmetric": False},
     "compares_with": {"zh": "比较", "subject": ("Sample", "Material"), "object": ("Sample", "Material"), "symmetric": True},
     "supports": {"zh": "支持", "subject": ("Metric", "Method"), "object": ("Claim",), "symmetric": False},
     "contradicts": {"zh": "矛盾", "subject": ("Claim",), "object": ("Claim",), "symmetric": True},
     "instance_of": {"zh": "实例属于", "subject": ("Sample",), "object": ("Material",), "symmetric": False},
+    # domain packs (biomedical); same evidence rules, different cue vocabulary
+    "associated_with": {"zh": "相关", "subject": ("Sample", "Material", "Metric", "Task"),
+                        "object": ("Sample", "Material", "Metric", "Task"), "symmetric": True},
+    "regulates": {"zh": "调控", "subject": ("Sample", "Material", "Method"),
+                  "object": ("Sample", "Material", "Metric"), "symmetric": False},
+    "interacts_with": {"zh": "相互作用", "subject": ("Sample", "Material"),
+                       "object": ("Sample", "Material"), "symmetric": True},
 }
 
 CUES = [
@@ -41,7 +48,7 @@ CUES = [
     (re.compile(r"\b(?:using|used (?:for|as|to)|via|employ\w*|adopt\w*|prepared (?:by|via)|characteri[sz]ed by|analy[sz]ed by|measured by|based on|through)\b", re.I),
      "uses", 0.8),
     (re.compile(r"\b(?:exhibited|showed|delivered|achieved|reached|retained|maintained|measured|determined|obtained|yielded)\b", re.I),
-     "measures", 0.75),
+     "has_metric", 0.75),
 ]
 
 SUPPORT_CUE = re.compile(
@@ -63,8 +70,29 @@ CONDITION = re.compile(
 MAX_GAP = 170
 PREFERENCE = {"Sample": 0, "Material": 1, "Task": 2, "Method": 3, "Metric": 4}
 
+# metrics where "higher than" is a performance claim rather than a property comparison
+PERFORMANCE = {
+    "capacity", "discharge capacity", "charge capacity", "specific capacity",
+    "rate capability", "capacity retention", "cycling stability",
+    "coulombic efficiency", "initial coulombic efficiency",
+    "ionic conductivity", "electronic conductivity", "energy density", "power density",
+    "energy efficiency", "capacity fade",
+}
 
-def extract_relations(doc: dict, mentions: list) -> list:
+# outcomes of a production step; they belong to the process, not to a material
+PROCESS_METRICS = {"yield", "conversion", "selectivity", "purity"}
+
+# "capacity increases with carbon content" is a trend, not a measured value
+TREND = re.compile(r"\b(?:increase[sd]?|decrease[sd]?|grow[s]?|grew|drop[s]?|dropped|"
+                   r"scale[sd]?|vary|varies|varying)\s+(?:with|along|as)\b", re.I)
+
+# capacity-like metrics must not be attached to a current-density value
+CAPACITY_METRICS = {"capacity", "discharge capacity", "charge capacity",
+                    "specific capacity", "capacity retention"}
+
+
+def extract_relations(doc: dict, mentions: list, extra_cues=None) -> list:
+    cue_list = list(CUES) + list(extra_cues or [])
     edges = []
     by_para = {}
     for men in mentions:
@@ -87,12 +115,12 @@ def extract_relations(doc: dict, mentions: list) -> list:
                 "condition": _condition(sentence),
                 "has_number": bool(NUMBER.search(sentence)),
             }
-            edges.extend(_pairs(local, ctx))
+            edges.extend(_pairs(local, ctx, cue_list))
             edges.extend(_supports(local, ctx))
     return _prefer_subjects(_dedupe(edges))
 
 
-def _pairs(local, ctx):
+def _pairs(local, ctx, cue_list):
     out = []
     sentence = ctx["sentence"]
     for i in range(len(local)):
@@ -101,35 +129,66 @@ def _pairs(local, ctx):
             gap = _gap(sentence, a, b, ctx["s_start"])
             if len(gap) > MAX_GAP:
                 continue
-            cue = _best_cue(gap)
+            cue = _best_cue(gap, cue_list)
             if cue is None:
-                # No connective at all, e.g. "the capacity of LFP-30 was 152 mAh g-1".
                 # Only accept it when a number+unit is present and the two arguments
                 # are adjacent, otherwise it is plain co-occurrence.
                 numbers = (a["type"] == "Metric" and b["type"] in ("Sample", "Material", "Task")) or \
                           (b["type"] == "Metric" and a["type"] in ("Sample", "Material", "Task"))
                 if numbers and len(gap) <= 60:
                     metric, subject = (a, b) if a["type"] == "Metric" else (b, a)
+                    # a trend sentence ("capacity increases with carbon content")
+                    # reports a direction, not a value for this subject
+                    if TREND.search(ctx["sentence"]):
+                        continue
                     rel_metric = metric["start"] - ctx["s_start"]
                     # the value normally follows the metric ("capacity of 725 mAh g-1");
                     # a percentage that precedes it is usually a recipe, not a result
                     window = ctx["sentence"][rel_metric: rel_metric + 120]
                     # "10% citric acid" is a number, not a measurement of the metric;
                     # require a value that carries a unit next to the metric.
-                    if UNIT.search(window):
-                        out.append(_edge("measures", subject, metric, ctx, gap, 0.55))
+                    if UNIT.search(window) and not (
+                            metric["canonical"] in PROCESS_METRICS and subject["type"] not in ("Task", "Method")):
+                        out.append(_edge("has_metric", subject, metric, ctx, gap, 0.55))
                 continue
             rel, weight = cue
-            if rel == "measures" and not ctx["has_number"]:
-                continue
+            if rel == "has_metric":
+                if not ctx["has_number"]:
+                    continue
+                # a process yield belongs to the process, never to a reagent:
+                # "FePO4 produced with high yield" is not "FePO4 measures yield"
+                metric_here = a if a["type"] == "Metric" else (b if b["type"] == "Metric" else None)
+                if metric_here and metric_here["canonical"] in PROCESS_METRICS:
+                    other = b if metric_here is a else a
+                    if other["type"] not in ("Task", "Method"):
+                        continue
+                if metric_here and metric_here["canonical"] in CAPACITY_METRICS:
+                    # "1C corresponds to 170 mA g-1" is a current density, not a capacity
+                    offset = metric_here["start"] - ctx["s_start"]
+                    window = ctx["sentence"][max(0, offset - 20): offset + 90]
+                    if re.search(r"\bmA\s*g", window, re.I) and not re.search(r"mAh", window, re.I):
+                        continue
+            if rel == "outperforms":
+                # "a higher carbon loading than LFP-20" compares a property, not performance;
+                # an outperforms claim needs a performance metric and two specimens.
+                performs = any(
+                    m["type"] == "Metric" and m["canonical"] in PERFORMANCE for m in local)
+                if not performs or a["type"] != "Sample" or b["type"] != "Sample":
+                    continue
+            if rel == "compares_with":
+                # specimen against specimen: "LFP-30 compared with LFP-20".
+                # A class-level material on either side is usually discourse or a
+                # different referent, so it is not enough to have one sample.
+                if a["type"] != "Sample" or b["type"] != "Sample":
+                    continue
             for subj, obj in _resolve(rel, a, b):
                 out.append(_edge(rel, subj, obj, ctx, gap, weight))
     return out
 
 
-def _best_cue(gap):
+def _best_cue(gap, cue_list):
     best = None
-    for pattern, rel, weight in CUES:
+    for pattern, rel, weight in cue_list:
         match = pattern.search(gap)
         if not match:
             continue
@@ -150,7 +209,7 @@ def _resolve(rel, a, b):
         return [(a, b)]
     if ok(b, a) and a["canonical"] != b["canonical"]:
         return [(b, a)]
-    if rel == "measures":
+    if rel == "has_metric":
         # "the discharge capacity of LFP reached 150 mAh/g"
         if a["type"] == "Metric" and b["type"] in subject_types:
             return [(b, a)]
@@ -162,14 +221,29 @@ def _resolve(rel, a, b):
 def _supports(local, ctx):
     out = []
     claims = [m for m in local if m["type"] == "Claim"]
-    if not claims or not SUPPORT_CUE.search(ctx["sentence"]):
+    if not claims:
         return out
+    # "This work demonstrates ..." is the claim itself; nothing in that sentence
+    # is evidence for the claim, so no support edge may be drawn from it
+    if re.match(r"\s*(?:this|the present)\s+(?:work|study|paper|review)\b", ctx["sentence"], re.I):
+        return out
+    cue = SUPPORT_CUE.search(ctx["sentence"])
+    if not cue:
+        return out
+    cue_abs = ctx["s_start"] + cue.start()
+    cue_text = cue.group(0).lower()
     claim = claims[0]
     candidates = [m for m in local if m["type"] in ("Metric", "Method") and m is not claim]
+    # "consistent with the Raman analyses": evidence follows the cue.
+    # "XRD ..., suggesting that ...": evidence precedes a participial cue.
+    if cue_text.endswith("ing"):
+        candidates = [m for m in candidates if m["start"] <= cue_abs]
+    else:
+        candidates = [m for m in candidates if m["start"] >= cue_abs]
     if ctx["has_number"]:
         candidates.sort(key=lambda m: (m["type"] != "Metric", abs(m["start"] - claim["start"])))
-    else:
-        candidates = [m for m in candidates if m["type"] == "Method"]
+    elif not candidates:
+        return out
     if candidates:
         out.append(_edge("supports", candidates[0], claim, ctx,
                          _gap(ctx["sentence"], candidates[0], claim, ctx["s_start"]), 0.7))

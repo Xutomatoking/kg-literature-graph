@@ -32,12 +32,14 @@ def main(argv=None):
         pass
     parser = argparse.ArgumentParser(prog="kg", description="Literature knowledge graph builder")
     parser.add_argument("command", nargs="?", default="run",
-                        choices=["run", "build", "query", "validate", "doctor", "selfcheck", "diff"])
+                        choices=["run", "build", "query", "validate", "doctor", "selfcheck", "diff", "regress"])
     parser.add_argument("--input", default=DEFAULT_IN, help="case input directory")
     parser.add_argument("--out", default=DEFAULT_OUT, help="output directory")
     parser.add_argument("--graph", default=None, help="graph.json for query/validate")
     parser.add_argument("--case", default=None, help="sample case dir for selfcheck")
     parser.add_argument("--query-file", default=None, help="JSON list of custom queries")
+    parser.add_argument("--include-supported", action="store_true",
+                        help="let default answers use 'supported' (weak) edges as well")
     parser.add_argument("--prev", default=None, help="previous graph.json for incremental run")
     parser.add_argument("--before", default=None, help="previous graph.json for diff")
     parser.add_argument("--after", default=None, help="current graph.json for diff")
@@ -56,6 +58,8 @@ def main(argv=None):
         return cmd_validate(args)
     if args.command == "diff":
         return cmd_diff(args)
+    if args.command == "regress":
+        return cmd_regress(args)
     return cmd_run(args)
 
 
@@ -135,10 +139,76 @@ def cmd_validate(args):
     graph_path = args.graph or os.path.join(args.out, "graph.json")
     graph = read_json(graph_path)
     corpus = _corpus(args.input) if os.path.isdir(args.input) else None
+    if corpus:
+        # the builder adds a derived "__metadata__" paragraph; recreate it here so a
+        # standalone validation sees exactly the same paragraphs as the build did
+        for doc in corpus.get("documents", []):
+            graphmod._ensure_metadata_paragraph(doc)
     report = validate.validate(graph, corpus)
     write_json(os.path.join(args.out, "provenance_report.json"), report)
     _emit({"ok": report["ok"], "quotes": report["quotes"], "coverage": report["coverage"],
            "n_failures": report["n_failures"]}, args.quiet)
+    return 0
+
+
+# 固定回归集：三轮人工抽检中出现过的边，用于验证"修复后没有回退"。
+# present = 应存在；absent = 不应存在（人工判定为错误）。
+REGRESSION = [
+    ("absent", "uses", "carbon", "thermogravimetric"),
+    ("absent", "has_metric", "carbon", "capacity"),
+    ("absent", "compares_with", "LiFePO4", "PF6"),
+    ("absent", "outperforms", "lfp-30", "LiFePO4"),
+    ("present", "supports", "Raman spectroscopy", ""),
+    ("present", "uses", "LiFePO4", "ball milling"),
+    ("present", "uses", "LiFePO4", "co-precipitation"),
+    ("absent", "has_metric", "FePO4", "yield"),
+    ("absent", "compares_with", "lfp-30", "LiFePO4"),
+    ("present", "compares_with", "lfp-30", "lfp-20"),
+    ("present", "supports", "X-ray diffraction", ""),
+    ("absent", "instance_of", "improving cathode", ""),
+    ("present", "instance_of", "lfp-0", "LiFePO4"),
+    ("absent", "has_metric", "lif", "discharge capacity"),
+    ("present", "has_metric", "LiFePO4", "capacity"),
+    ("absent", "supports", "calcination", ""),
+    ("present", "instance_of", "[bmim][pf6]-modified lifepo4", "LiFePO4"),
+]
+
+
+def cmd_regress(args):
+    graph_path = args.graph or os.path.join(args.out, "graph.json")
+    graph = read_json(graph_path)
+    edges = graph.get("edges") or []
+
+    def hit(etype, subject, obj):
+        for edge in edges:
+            if edge["type"] != etype:
+                continue
+            # exact canonical match: "carbon" must not match "si@n-doped carbon"
+            if (edge.get("subject_label") or "").lower() != subject.lower():
+                continue
+            if obj and (edge.get("object_label") or "").lower() != obj.lower():
+                continue
+            return edge
+        return None
+
+    rows = []
+    for expect, etype, subject, obj in REGRESSION:
+        found = hit(etype, subject, obj)
+        ok = (expect == "present" and found) or (expect == "absent" and not found)
+        rows.append({
+            "expect": expect, "type": etype, "subject": subject, "object": obj,
+            "found": bool(found), "pass": bool(ok),
+        })
+    failed = [r for r in rows if not r["pass"]]
+    report = {
+        "ok": not failed,
+        "checks": len(rows),
+        "passed": len(rows) - len(failed),
+        "failed": failed,
+        "rows": rows,
+    }
+    write_json(os.path.join(args.out, "regression_report.json"), report)
+    _emit(report, args.quiet)
     return 0
 
 
@@ -209,6 +279,9 @@ def cmd_selfcheck(args):
 
 def _run_queries(graph, args):
     specs = query.default_queries(graph)
+    if getattr(args, "include_supported", False):
+        for spec in specs:
+            spec["include_supported"] = True
     if args.query_file and os.path.isfile(args.query_file):
         extra = read_json(args.query_file)
         if isinstance(extra, list):

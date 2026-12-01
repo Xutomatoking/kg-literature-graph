@@ -40,12 +40,17 @@ Direction is always `subject -> object` as written in `edges.jsonl`.
 | type | zh | subject types | object types | accepted cue (must sit between the two arguments, same sentence) | example |
 |---|---|---|---|---|---|
 | `uses` | 使用 | Sample, Material, Task | Method | `using`, `by`, `via`, `through`, `characterized by`, `prepared by` | `LFP -> X-ray diffraction` |
-| `measures` | 测量 | Sample, Material, Task | Metric | `exhibited`, `showed`, `delivered`, `achieved`, `reached`, `retained`, **plus a number+unit in the sentence** | `LFP -> capacity` |
+| `has_metric` | 指标取值 | Sample, Material, Task | Metric | `exhibited`, `showed`, `delivered`, `achieved`, `reached`, `retained`, **plus a number+unit in the sentence** | `LFP -> capacity` |
 | `outperforms` | 优于 | Sample, Material | Sample, Material | `higher than`, `better than`, `outperform`, `superior to`, or a comparative word within 40 chars of `than` | `lfp-30 -> lfp-20` |
 | `compares_with` | 比较 | Sample, Material | Sample, Material | `compared with/to`, `versus`, `vs.`, `relative to` | `lfp-30 -> LiFePO4` |
 | `supports` | 支持 | Metric, Method | Claim | `indicating`, `suggesting`, `confirming`, `consistent with`, `attributed to` | `capacity -> <claim>` |
 | `contradicts` | 矛盾 | Claim | Claim | cross-paper only: shared metric, opposite polarity, contrast cue in at least one claim | see `MERGE_POLICY.md` |
 | `instance_of` | 实例属于 | Sample | Material | the sample's own wording contains the material form | `lfp-30 -> LiFePO4` |
+| `associated_with` | 相关 | Sample, Material, Metric, Task | 同左（对称） | `was associated with`, `correlated with` | `gene X -> outcome Y` |
+| `regulates` | 调控 | Sample, Material, Method | Sample, Material, Metric | `regulates`, `upregulates`, `inhibits`, `activates`, `knockdown of` | `protein X -> gene Y` |
+| `interacts_with` | 相互作用 | Sample, Material | Sample, Material | `interacts with`, `binds to`, `targets` | `protein A -> protein B` |
+
+**领域线索包**：电池、生物医学、通用三套。路由按标记词命中数自动选择（阈值 3），只影响**加入哪套线索**，不改变任何证据规则。当前状态记录在 `result.json` 的 `domain` 字段；命中不足时 `low_confidence: true`，提示"本领域支持有限"，但不删边、不降标准。
 | `authored_by` | 撰写 | Researcher | Paper | metadata paragraph | `achraf sadid -> P2` |
 
 ### Edge attributes

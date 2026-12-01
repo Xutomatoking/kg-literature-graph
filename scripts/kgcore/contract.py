@@ -121,6 +121,7 @@ def build_result(corpus, graph, queries, provenance, coverage, status=None, incr
             "ledger": "graph.json#merges",
         },
         "coverage": coverage,
+        "domain": graph.get("domain") or {},
         "unreported": unreported,
         "uncertainty": uncertainty[:40],
         "limitations": limitations,

@@ -11,21 +11,21 @@ Case: `case-demo-lfp`
 
 ## Graph size
 
-- nodes: **179**  edges: **77**
-- nodes by type: Claim=39, Material=45, Method=20, Metric=20, Paper=2, Researcher=18, Sample=30, Task=5
-- edges by type: authored_by=18, compares_with=3, instance_of=24, measures=13, outperforms=2, supports=4, uses=13
-- edges by evidence strength: direct=59, supported=18
+- nodes: **214**  edges: **63**
+- nodes by type: Claim=52, Material=47, Method=21, Metric=22, Paper=2, Researcher=18, Sample=46, Task=6
+- edges by type: authored_by=18, compares_with=1, has_metric=9, instance_of=17, supports=6, uses=12
+- edges by evidence strength: direct=52, supported=11
 
 ## Most connected nodes
 
 | node | type | degree | papers |
 |---|---|---|---|
-| LiFePO4 | Material | 34 | P1, P2 |
+| LiFePO4 | Material | 22 | P1, P2 |
 | P1 | Paper | 9 | P1 |
 | P2 | Paper | 9 | P2 |
-| lfp-30 | Sample | 7 | P2 |
+| carbon | Material | 5 | P1, P2 |
 | capacity | Metric | 5 | P1, P2 |
-| discharge capacity | Metric | 4 | P1, P2 |
+| lfp-30 | Sample | 4 | P2 |
 
 ## Edges (first 40)
 
@@ -49,36 +49,35 @@ Case: `case-demo-lfp`
 | authored_by | mouad dahbi | P2 | direct | P2 | __metadata__ |
 | authored_by | xiaosong huang | P1 | direct | P1 | __metadata__ |
 | authored_by | zhenghuan tang | P1 | direct | P1 | __metadata__ |
-| compares_with | LiFePO4 | PF6 | supported | P2 | p45 |
-| compares_with | lfp-30 | LiFePO4 | supported | P2 | p29 |
 | compares_with | lfp-30 | lfp-20 | supported | P2 | p29 |
-| instance_of | coated lfp | LiFePO4 | direct | P1 | p5 |
-| instance_of | coated lifepo4 | LiFePO4 | direct | P2 | tab2 |
-| instance_of | improving cathode | cathode material | direct | P1 | p1 |
+| has_metric | LiFePO4 | capacity | direct | P1 | p31 |
+| has_metric | LiFePO4 | capacity | supported | P2 | p41 |
+| has_metric | LiFePO4 | capacity | direct | P1 | p44 |
+| has_metric | LiFePO4 | electronic conductivity | supported | P1 | p33 |
+| has_metric | LiFePO4 | specific capacity | supported | P1 | p13 |
+| has_metric | lfp-10 sample | capacity | supported | P1 | p33 |
+| has_metric | lfp-30 | discharge capacity | supported | P2 | p41 |
+| has_metric | lfp-30 | discharge capacity | direct | P2 | p50 |
+| has_metric | si@n-doped carbon | capacity | direct | P2 | p5 |
+| instance_of | [bmim][pf6]-modified lifepo4 | LiFePO4 | direct | P2 | p38 |
+| instance_of | heteroatom-engineered carbon | carbon | direct | P2 | p6 |
+| instance_of | ionic-liquid-derived carbon | carbon | direct | P2 | p47 |
+| instance_of | ionic-liquid-derived carbon-coated life… | LiFePO4 | direct | P2 | tab2 |
+| instance_of | ionic-liquid-derived lifepo4 | LiFePO4 | direct | P2 | p49 |
 | instance_of | lfp-0 | LiFePO4 | direct | P1 | p11 |
 | instance_of | lfp-10 | LiFePO4 | direct | P1 | p11 |
-| instance_of | lfp-10 cathode | LiFePO4 | direct | P1 | fig7 |
-| instance_of | lfp-10 sample | LiFePO4 | direct | P1 | p33 |
 | instance_of | lfp-20 | LiFePO4 | direct | P2 | p11 |
-| instance_of | lfp-20 electrode | LiFePO4 | direct | P2 | p46 |
 | instance_of | lfp-30 | LiFePO4 | direct | P2 | p11 |
-| instance_of | lfp-30 electrode | LiFePO4 | direct | P2 | p32 |
-| instance_of | lfp-30 sample | LiFePO4 | direct | P2 | p41 |
 | instance_of | lfp-4 | LiFePO4 | direct | P1 | p11 |
 | instance_of | lfp-7 | LiFePO4 | direct | P1 | p11 |
-| instance_of | lfp-7 sample | LiFePO4 | direct | P1 | p33 |
-| instance_of | lfp cathode | LiFePO4 | direct | P1 | p6 |
-| instance_of | lfp electrode | LiFePO4 | direct | P2 | p16 |
-| instance_of | lfp-g sample | LiFePO4 | direct | P2 | p24 |
-| instance_of | lfp sample | LiFePO4 | direct | P1 | p29 |
+| instance_of | nitrogen-doped carbon | carbon | direct | P2 | p5 |
 
-_37 further edges are in edges.csv / graph.json._
+_23 further edges are in edges.csv / graph.json._
 
 ## Merge decisions
 
 | node | type | basis | sources |
 |---|---|---|---|
-| MAT:anode-material | Material | exact_match | P1, P2 |
 | MAT:binder | Material | exact_match | P1, P2 |
 | MAT:c6h8o7 | Material | formula_identity | P1, P2 |
 | MAT:carbon | Material | exact_match | P1, P2 |
@@ -90,6 +89,7 @@ _37 further edges are in edges.csv / graph.json._
 | MAT:h2o2 | Material | formula_identity | P1, P2 |
 | MAT:h3po4 | Material | formula_identity | P1, P2 |
 | MAT:li3po4 | Material | formula_identity | P1, P2 |
+| MAT:lif | Material | exact_match | P1, P2 |
 | MAT:lifepo4 | Material | formula_identity | P1, P2 |
 | MAT:lipf6 | Material | formula_identity | P1, P2 |
 | MAT:membrane | Material | exact_match | P1, P2 |
@@ -109,6 +109,7 @@ _37 further edges are in edges.csv / graph.json._
 | MET:energy-density | Metric | controlled_vocabulary | P1, P2 |
 | MET:impedance | Metric | controlled_vocabulary | P1, P2 |
 | MET:polarization | Metric | controlled_vocabulary | P1, P2 |
+| MET:purity | Metric | controlled_vocabulary | P1, P2 |
 | MET:rate-capability | Metric | controlled_vocabulary | P1, P2 |
 | MET:specific-capacity | Metric | controlled_vocabulary | P1, P2 |
 | MET:surface-area | Metric | controlled_vocabulary | P1, P2 |
@@ -129,5 +130,5 @@ _37 further edges are in edges.csv / graph.json._
 
 | rule | surface | reason |
 |---|---|---|
-| CLASS_VS_INSTANCE | cathode material | the material class is shared, but each paper's sample codes describe different physical specimens; measurements and conditions stay per paper |
+| CLASS_VS_INSTANCE | carbon | the material class is shared, but each paper's sample codes describe different physical specimens; measurements and conditions stay per paper |
 | CLASS_VS_INSTANCE | LiFePO4 | the material class is shared, but each paper's sample codes describe different physical specimens; measurements and conditions stay per paper |

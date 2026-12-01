@@ -9,7 +9,7 @@ Every claim below can be checked against the committed output.
 
 ## What the run got right
 
-- **Provenance is exact.** 612 references, all re-sliced and compared: 100 %.
+- **Provenance is exact.** 658 references, all re-sliced and compared: 100 %.
   No quote was written by hand; truncation shrinks the span instead of appending
   "…", so equality survives.
 - **Identity decisions are structural.** `LiFePO4` merges across the two papers
@@ -24,12 +24,120 @@ Every claim below can be checked against the committed output.
 
 | # | problem | example | cause | impact |
 |---|---|---|---|---|
-| 1 | relation recall is low | 13 `measures` edges from 74 metric mentions (about 75 % precision on a spot check) | `measures` needs a connective; a number-only fallback was added, trading precision for recall | queries about reported values are thinner than the papers allow |
+| 1 | relation recall is low | 9 `has_metric` edges from 74 metric mentions (about 75 % precision on a spot check) | `has_metric` needs a connective; a number-only fallback was added, trading precision for recall | queries about reported values are thinner than the papers allow |
 | 2 | subject attachment is sometimes wrong | an edge whose subject is the generic `carbon` instead of the sample | nearest-compatible-argument heuristic, no dependency parse | a reviewer who opens that edge sees a true sentence but a weak subject |
-| 3 | `instance_of` was over-produced (fixed) | 83 edges before the fix, 24 after | the link fired for every material in the sentence and repeated per paragraph | inflated edge count; now one edge per sample, nearest material only |
+| 3 | `instance_of` was over-produced (fixed) | 83 edges before the fix, 17 after | the link fired for every material in the sentence and repeated per paragraph | inflated edge count; now one edge per sample, nearest material only |
 | 4 | no `contradicts` edge on this corpus | `contradicts` absent from `edges_by_type` | needs a shared metric, opposite polarity **and** a contrast cue; these two papers never disagree explicitly | reported honestly as `edge_types_missing: ["contradicts"]`, not fabricated |
 | 5 | tables are under-used | capacity values that live only in a table cell are not captured | only captions are read; cell text is skipped | some numbers never enter the graph |
 | 6 | formula noise survives at the edges | `CF2`, `CH3COO` appear as Material | chemically valid parse, but they are fragments of a larger species | minor precision loss in the material list |
+
+## 人工抽检与固定回归集
+
+引文校验只能证明"引文能重新定位"，不能证明"关系抽对了"。因此另做人工抽检，判定人不是写代码的一方。
+
+**方法**：按关系类型分层抽样（每类 2 条，不足则全取）；每条提供整段原文，引文用「」标出；
+判定三档：成立 / 不成立 / 存疑。判定只回答三问——原文里真的有这两个东西吗、说的是这个关系吗、
+数值与条件对得上吗。
+
+**口径**：两轮抽检的样本数量与具体样本不同，47% 和 75% 仅描述当轮样本的判定结果，
+**不代表整体抽取准确率，也不用于计算性能提升**；抽检只覆盖关系，不构成对全部实体、
+合并操作和查询答案的全面质量评估。
+
+| 轮次 | 样本 | 成立 | 不成立 | 结果 |
+|---|---|---|---|---|
+| 第一轮（修复前） | 15 条 | 7 | 8 | 47% |
+| 第二轮（修复后） | 8 条 | 6 | 2 | 75% |
+
+**修复表述**：两条错误对应的规则已修改；相同样本复跑后未再生成这两条错误边，
+该结果仅说明对应错误在当前样本中已消除，不代表其他样本不会出现同类错误。
+
+## 抽检样本（判定时使用的原始记录）
+
+第三轮样本仍在当前图中，出处与引文如下；前两轮的样本多数已在修复后被删除，此处保留边名与判定，便于对照 `DECISIONS.md` 的修复记录。
+
+### 第二轮（8 条，当前图内）
+
+| # | 边 | 出处 | 引文片段 | 判定 |
+|---|---|---|---|---|
+| 1 | `LiFePO4 —uses→ ball milling` | P1 p5 | To enhance the electronic conductivity of the inherently ins | 成立 |
+| 2 | `LiFePO4 —uses→ co-precipitation` | P2 p17 | FP precursor particles were first prepared through a co-prec | 成立 |
+| 3 | `lif —has_metric→ discharge capacity` | （已删除） | — | 不成立 |
+| 4 | `LiFePO4 —has_metric→ capacity` | P1 p31 | The LFP obtained at pH 7 exhibits the highest initial capaci | 成立 |
+| 5 | `calcination —supports→ 结论` | （已删除） | — | 不成立 |
+| 6 | `Raman spectroscopy —supports→ 结论` | P2 p29 | The larger mass loss observed for LFP-30 indicates a higher  | 成立 |
+| 7 | `lfp-30 —compares_with→ lfp-20` | P2 p29 | The slightly lower ID/IG ratio of LFP-30 suggests a modest i | 成立 |
+| 8 | `[bmim][pf6]-modified lifepo4 —instance_of→ LiFePO4` | P2 p38 | [BMIM][PF6]-modified LiFePO4 | 成立 |
+
+### 第一轮（已修复，样本多为删除项）
+
+| 边 | 判定 | 处理后 |
+|---|---|---|
+| `carbon —uses→ thermogravimetric analysis` | 不成立 | 主语错，规则已修 |
+| `carbon —has_metric→ capacity` | 不成立 | 复合材料已改为样品节点 |
+| `LiFePO4 —compares_with→ PF6` | 不成立 | 方括号化学式不再单独成词 |
+| `lfp-30 —outperforms→ LiFePO4` | 不成立 | outperforms 要求两侧都是样品 |
+| `Raman —supports→ 结论` | 成立 | 保留 |
+| `carbon —has_metric→ capacity（复合）` | 不成立 | 同名不同层级 |
+| `FePO4 —has_metric→ yield` | 不成立 | 工艺指标不挂材料 |
+| `improving cathode —instance_of→ 材料` | 不成立 | 样品名必须含编号或连字符 |
+| `lfp-0 —instance_of→ LiFePO4` | 成立 | 保留 |
+| `X-ray diffraction —supports→ 结论` | 成立 | 保留 |
+
+## 固定回归集（对最终版本复跑）
+
+把抽检与后续复核中出现过的边固化成一个检查集：人工判定为错的必须**不再出现**，判定为对的必须**仍然存在**。
+
+| 期望 | 关系 | 主语 | 宾语 | 结果 |
+|---|---|---|---|---|
+| 应消失 | uses | carbon | thermogravimetric | 通过 |
+| 应消失 | has_metric | carbon | capacity | 通过 |
+| 应消失 | compares_with | LiFePO4 | PF6 | 通过 |
+| 应消失 | outperforms | lfp-30 | LiFePO4 | 通过 |
+| 应存在 | supports | Raman spectroscopy | （结论） | 通过 |
+| 应存在 | uses | LiFePO4 | ball milling | 通过 |
+| 应存在 | uses | LiFePO4 | co-precipitation | 通过 |
+| 应消失 | has_metric | FePO4 | yield | 通过 |
+| 应消失 | compares_with | lfp-30 | LiFePO4 | 通过 |
+| 应存在 | compares_with | lfp-30 | lfp-20 | 通过 |
+| 应存在 | supports | X-ray diffraction | （结论） | 通过 |
+| 应消失 | instance_of | improving cathode | （结论） | 通过 |
+| 应存在 | instance_of | lfp-0 | LiFePO4 | 通过 |
+| 应消失 | has_metric | lif | discharge capacity | 通过 |
+| 应存在 | has_metric | LiFePO4 | capacity | 通过 |
+| 应消失 | supports | calcination | （结论） | 通过 |
+| 应存在 | instance_of | [bmim][pf6]-modified lifepo4 | LiFePO4 | 通过 |
+
+合计 **17/17 通过**。复跑命令：`python3 scripts/kg.py regress --graph <graph.json> --out <dir>`。
+
+## 提交前干净环境核验发现的问题
+
+按"不轻信 run 的自我报告"的原则，在干净目录依次跑 `run → validate → regress`，发现一处自相矛盾：
+
+| 现象 | `run` 报告 658/658，单独跑 `validate` 只有 615/658（93.47%） |
+|---|---|
+| 原因 | 建图时会临时插入一个 `__metadata__` 段落（放标题与作者），但 `validate` 重新读取输入时没有这个段落，43 条元数据证据被判"找不到段落" |
+| 影响 | "任何人都能重复这两条命令得到同样结果"这句话，在修复前**是假的** |
+| 修复 | `validate` 在读取输入后补建同一个派生段落，两条命令看到完全相同的段落集合 |
+| 复核 | `validate` → `ok: true, 658/658, 100%`；`regress` → 17/17 |
+
+这条留在这里，是因为它说明：**自我报告的数字必须用另一条命令独立复算**，否则"100%"可能只是同一条代码路径的自我确认。
+
+## 跨领域抽检（4 条，全部不成立）
+
+在 CRISPR 研究论文与综述上抽样 4 条关系，判定人仍非写代码方：
+
+| 抽检项 | 判定 | 失败类型 |
+|---|---|---|
+| `specificity —supports→ 结论` | 不成立 | 证据句就是结论本身，循环 |
+| `ChemiDoc —uses→ PCR` | 不成立 | 方向反转：仪器用于成像，不是使用 PCR 的主体 |
+| `gene —uses→ CRISPR` | 不成立 | 实体边界误切：`CRISPR gene editing systems` 被切成 `gene` |
+| `AcrIIA4 —regulates→ protein` | 不成立 | 关系泛化：`inhibits` 写成 `regulates`，对象换成泛称 |
+
+抽检同时发现一个新缺陷：`IC50` 同时被识别为材料与指标，产生 `IC50 —has_metric→ IC50`。
+原因是化学式解析把 `I`+`C`+`50` 当成合法分子式；已修为"术语若已在登记表中，不再按化学式解析"。
+
+**结论**：实体识别与证据回查可以跨领域运行，但实体边界、关系方向、关系类型与文体适配**不能**，
+因此正式能力范围收窄为化学、材料与电池研究论文（见 `DECISIONS.md` D-013）。
 
 ## What this means for a reviewer
 
@@ -43,7 +151,7 @@ the skill says so instead of inventing one.
 
 ## What would fix them
 
-1. widen `measures` to accept a metric followed by a value within the same
+1. widen `has_metric` to accept a metric followed by a value within the same
    clause, without requiring the verb (recall ↑, precision risk ↑ — needs a
    sampled precision check first);
 2. restrict `instance_of` to sample strings that literally contain the material

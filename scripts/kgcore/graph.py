@@ -7,7 +7,7 @@ which is what makes the "rerun and compare" claim in the report honest.
 
 from __future__ import annotations
 
-from . import extract, relations
+from . import domains, extract, relations
 from .align import build_nodes
 from .extract import ENTITY_TYPES
 from .util import find_spans, make_id, norm_space, short_hash
@@ -22,10 +22,14 @@ def build(corpus: dict, options: dict) -> dict:
     warnings = list(corpus.get("warnings") or [])
     options = options or {}
 
+    domain = domains.detect_domain(corpus)
+    extra_cues = domains.cues_for(domain["name"])
+
     mentions = []
+    identifiers = extract.collect_identifiers(docs)
     for doc in docs:
         _ensure_metadata_paragraph(doc)
-        doc_mentions = extract.extract_document(doc)
+        doc_mentions = extract.extract_document(doc, identifiers)
         doc_mentions.extend(_paper_mention(doc))
         mentions.extend(doc_mentions)
 
@@ -43,7 +47,7 @@ def build(corpus: dict, options: dict) -> dict:
     edges = []
     for doc in docs:
         doc_mentions = [m for m in mentions if m["source_id"] == doc["source_id"]]
-        rels = relations.extract_relations(doc, doc_mentions)
+        rels = relations.extract_relations(doc, doc_mentions, extra_cues)
         edges.extend(_materialise(rels, index, nodes, doc))
         edges.extend(_authored_edges(doc, nodes, index))
         edges.extend(_instance_edges(doc, doc_mentions, index, nodes))
@@ -59,6 +63,7 @@ def build(corpus: dict, options: dict) -> dict:
         "edges": sorted(edges, key=lambda e: (e["type"], e["subject_id"], e["object_id"], e["paragraph_id"])),
         "merges": merges,
         "kept_separate": kept,
+        "domain": domain,
         "stats": {},
         "warnings": warnings,
         "policy": {
@@ -98,7 +103,7 @@ def _comparisons(graph):
     metrics = {n["id"]: n for n in graph["nodes"] if n["type"] == "Metric"}
     per_metric = {}
     for edge in graph["edges"]:
-        if edge["type"] != "measures":
+        if edge["type"] != "has_metric":
             continue
         per_metric.setdefault(edge["object_id"], {}).setdefault(edge["source_id"], []).append(edge)
 
@@ -346,13 +351,20 @@ def _instance_edges(doc, mentions, index, nodes):
     for para in doc.get("paragraphs", []):
         local = sorted(by_para.get(para["paragraph_id"], []), key=lambda m: m["start"])
         for sample in [m for m in local if m["type"] == "Sample"]:
+            # the material is the head noun of the specimen name: "Si@N-doped carbon"
+            # is a carbon, not an N-doped modifier; "[BMIM][PF6]-derived carbon" is
+            # carbon, not PF6.
+            head = sample["surface"].lower().rstrip(".,;:)").split()[-1] if sample["surface"].strip() else ""
             candidates = []
             for mat in local:
                 if mat["type"] != "Material":
                     continue
                 if abs(mat["start"] - sample["start"]) > 80:
                     continue
-                if mat["surface"].lower() not in sample["surface"].lower():
+                needle = mat["surface"].lower()
+                if needle not in sample["surface"].lower():
+                    continue
+                if needle not in head:
                     continue
                 candidates.append((abs(mat["start"] - sample["start"]), mat))
             if not candidates:

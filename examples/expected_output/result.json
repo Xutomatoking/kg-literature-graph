@@ -4,29 +4,28 @@
   "task": "literature_knowledge_graph",
   "summary": {
     "n_documents": 2,
-    "n_nodes": 179,
-    "n_edges": 77,
+    "n_nodes": 214,
+    "n_edges": 63,
     "n_queries_executed": 3,
     "nodes_by_type": {
-      "Claim": 39,
-      "Material": 45,
-      "Method": 20,
-      "Metric": 20,
+      "Claim": 52,
+      "Material": 47,
+      "Method": 21,
+      "Metric": 22,
       "Paper": 2,
       "Researcher": 18,
-      "Sample": 30,
-      "Task": 5
+      "Sample": 46,
+      "Task": 6
     },
     "edges_by_type": {
       "authored_by": 18,
-      "compares_with": 3,
-      "instance_of": 24,
-      "measures": 13,
-      "outperforms": 2,
-      "supports": 4,
-      "uses": 13
+      "compares_with": 1,
+      "has_metric": 9,
+      "instance_of": 17,
+      "supports": 6,
+      "uses": 12
     },
-    "answer": "2 papers -> 179 nodes / 77 edges; 46 concept merges with recorded basis, 2 identity collisions deliberately kept apart; every node and edge carries a paragraph-level quote."
+    "answer": "2 papers -> 214 nodes / 63 edges; 47 concept merges with recorded basis, 2 identity collisions deliberately kept apart; every node and edge carries a paragraph-level quote."
   },
   "graph": {
     "path": "graph.json",
@@ -35,8 +34,8 @@
     "edge_table": "edges.csv",
     "graphml": "graph.graphml",
     "readable": "graph.md",
-    "n_nodes": 179,
-    "n_edges": 77
+    "n_nodes": 214,
+    "n_edges": 63
   },
   "queries": {
     "path": "queries.json",
@@ -57,91 +56,168 @@
         "question": "两篇论文中的材料是否同一对象，能否合并？",
         "executed": true,
         "n_evidence": 44,
-        "n_undetermined": 0
+        "n_undetermined": 2
       },
       {
         "query_id": "Q3",
         "kind": "comparable_claims",
         "question": "跨篇结论是否可比，哪些存在冲突或不可比？",
         "executed": true,
-        "n_evidence": 9,
-        "n_undetermined": 2
+        "n_evidence": 3,
+        "n_undetermined": 1
       }
     ]
   },
   "evidence": {
     "report": "provenance_report.json",
-    "checked": 612,
-    "verified": 612,
+    "checked": 658,
+    "verified": 658,
     "verified_pct": 100.0,
     "locator_kind": "jats_paragraph_id"
   },
   "merge_decisions": {
-    "merged": 46,
+    "merged": 47,
     "kept_separate": 2,
     "ledger": "graph.json#merges"
   },
   "coverage": {
     "node_types_present": {
       "Researcher": 18,
-      "Material": 45,
-      "Method": 20,
-      "Task": 5,
-      "Metric": 20,
-      "Claim": 39
+      "Material": 47,
+      "Method": 21,
+      "Task": 6,
+      "Metric": 22,
+      "Claim": 52
     },
     "node_types_missing": [],
     "edge_types_present": {
-      "uses": 13,
-      "compares_with": 3,
-      "outperforms": 2,
-      "supports": 4,
+      "uses": 12,
+      "compares_with": 1,
+      "outperforms": 0,
+      "supports": 6,
       "contradicts": 0
     },
     "edge_types_missing": [
+      "outperforms",
       "contradicts"
     ],
     "evidence_strength": {
-      "direct": 59,
-      "supported": 18
+      "direct": 52,
+      "supported": 11
     },
     "per_source": {
       "P1": {
-        "nodes": 94,
-        "edges": 35
+        "nodes": 107,
+        "edges": 25
       },
       "P2": {
-        "nodes": 131,
-        "edges": 42
+        "nodes": 154,
+        "edges": 38
       }
     }
   },
+  "domain": {
+    "name": "battery",
+    "marker_hits": {
+      "battery": 254,
+      "biomed": 10,
+      "generic": 0
+    },
+    "low_confidence": false,
+    "note": "label only affects which cue pack is added; evidence rules never change"
+  },
   "unreported": [
     "capacity：两篇的数值不可直接比较（different sample instances; the numbers are not pooled）",
-    "discharge capacity：两篇的数值不可直接比较（different sample instances; the numbers are not pooled）",
     "未发现跨篇明确的矛盾陈述；这不代表两篇结论一致，只表示没有可直接引用的对立证据",
+    "材料中未出现 outperforms 关系的直接证据（无同句线索）",
     "材料中未出现 contradicts 关系的直接证据（无同句线索）"
   ],
   "uncertainty": [
+    {
+      "query_id": "Q2",
+      "item": {
+        "action": "kept_separate",
+        "type": "class_vs_instance",
+        "surface": "carbon",
+        "node_id": "MAT:carbon",
+        "per_paper_instances": {
+          "P1": [
+            "LFP-0 carbon",
+            "carbon-coated LFP"
+          ],
+          "P2": [
+            "Fluorine-containing carbon",
+            "Ionic-liquid-derived fluorine-containing carbon",
+            "N-doped carbon",
+            "Si@N-doped carbon",
+            "[BMIM][PF6]-derived carbon",
+            "fluorine-containing carbon",
+            "heteroatom-doped carbon",
+            "heteroatom-engineered carbon",
+            "ionic-liquid-derived carbon",
+            "ionic-liquid-derived carbon-coated LiFePO4",
+            "multi-element-doped carbon",
+            "nitrogen-doped carbon",
+            "oxygen-containing carbon",
+            "sp2-hybridized carbon",
+            "sp3-hybridized carbon"
+          ]
+        },
+        "reason": "the material class is shared, but each paper's sample codes describe different physical specimens; measurements and conditions stay per paper",
+        "rule": "CLASS_VS_INSTANCE",
+        "impact": "no cross-paper pooling of values that belong to different specimens"
+      }
+    },
+    {
+      "query_id": "Q2",
+      "item": {
+        "action": "kept_separate",
+        "type": "class_vs_instance",
+        "surface": "LiFePO4",
+        "node_id": "MAT:lifepo4",
+        "per_paper_instances": {
+          "P1": [
+            "LFP-0",
+            "LFP-0 carbon",
+            "LFP-10",
+            "LFP-10 cathode",
+            "LFP-10 sample",
+            "LFP-4",
+            "LFP-7",
+            "LFP-7 sample",
+            "carbon-coated LFP",
+            "high-performance LFP",
+            "low-cost LFP",
+            "nano-engineered LFP",
+            "olivine-phase LFP",
+            "olivine-structured LFP"
+          ],
+          "P2": [
+            "LFP-20",
+            "LFP-20 electrode",
+            "LFP-30",
+            "LFP-30 electrode",
+            "LFP-30 sample",
+            "LFP-G sample",
+            "[BMIM][PF6]-modified LFP",
+            "[BMIM][PF6]-modified LiFePO4",
+            "ionic-liquid-derived LiFePO4",
+            "ionic-liquid-derived carbon-coated LiFePO4",
+            "phase-pure LFP",
+            "spent LFP",
+            "surface-engineered LiFePO4"
+          ]
+        },
+        "reason": "the material class is shared, but each paper's sample codes describe different physical specimens; measurements and conditions stay per paper",
+        "rule": "CLASS_VS_INSTANCE",
+        "impact": "no cross-paper pooling of values that belong to different specimens"
+      }
+    },
     {
       "query_id": "Q3",
       "item": {
         "metric": "capacity",
         "per_paper": {
-          "P2": [
-            {
-              "value_text": "725 mAh g",
-              "condition": null,
-              "paragraph_id": "p5",
-              "quote": "The resulting Si@N-doped carbon exhibited an impressive reversible capacity of 725 mAh g−1 after 100 charge/discharge cycles at a current density of 420 mA g−1."
-            },
-            {
-              "value_text": "1",
-              "condition": null,
-              "paragraph_id": "p41",
-              "quote": "1C, corresponding to about 94% of the theoretical capacity of LiFePO4 (170 mAh g−1)."
-            }
-          ],
           "P1": [
             {
               "value_text": "7",
@@ -154,61 +230,19 @@
               "condition": null,
               "paragraph_id": "p44",
               "quote": "The nano-LFP particles showed excellent 10C performance with a capacity of over 130 mAh g−1."
-            },
-            {
-              "value_text": "7",
-              "condition": null,
-              "paragraph_id": "p33",
-              "quote": "The LFP-7 sample demonstrates relatively higher initial capacity and better retention over cycles, while the LFP-10 sample achieves the best performance with the highest initial capacity (160 mAh g−1) and minimal capaci…"
-            }
-          ]
-        },
-        "conditions": {
-          "P2": [],
-          "P1": []
-        },
-        "comparable": false,
-        "reason": "different samples and/or test conditions; the numbers are not directly comparable"
-      }
-    },
-    {
-      "query_id": "Q3",
-      "item": {
-        "metric": "discharge capacity",
-        "per_paper": {
-          "P1": [
-            {
-              "value_text": "0%",
-              "condition": "from 0%",
-              "paragraph_id": "p33",
-              "quote": "As shown in , discharge capacity and cycle life increase with the amount of theoretical carbon content from 0% to 10%."
             }
           ],
           "P2": [
             {
-              "value_text": "30",
+              "value_text": "725 mAh g",
               "condition": null,
-              "paragraph_id": "p41",
-              "quote": "LFP-30 delivers a discharge capacity of approximately 160 mAh g−1 at 0."
-            },
-            {
-              "value_text": "30",
-              "condition": null,
-              "paragraph_id": "p50",
-              "quote": "Electrochemically, LFP-30 delivered a reversible discharge capacity of approximately 160 mAh g−1 at 0."
-            },
-            {
-              "value_text": "130 mAh g",
-              "condition": null,
-              "paragraph_id": "p44",
-              "quote": "The electrode maintains a discharge capacity of approximately 130 mAh g−1 after 381 cycles, demonstrating sustained electrochemical activity during prolonged cycling."
+              "paragraph_id": "p5",
+              "quote": "The resulting Si@N-doped carbon exhibited an impressive reversible capacity of 725 mAh g−1 after 100 charge/discharge cycles at a current density of 420 mA g−1."
             }
           ]
         },
         "conditions": {
-          "P1": [
-            "from 0%"
-          ],
+          "P1": [],
           "P2": []
         },
         "comparable": false,
@@ -217,7 +251,7 @@
     },
     {
       "kind": "not_merged",
-      "surface": "cathode material",
+      "surface": "carbon",
       "reason": "the material class is shared, but each paper's sample codes describe different physical specimens; measurements and conditions stay per paper"
     },
     {
@@ -266,29 +300,28 @@
     "status": "success",
     "main_result": {
       "n_documents": 2,
-      "n_nodes": 179,
-      "n_edges": 77,
+      "n_nodes": 214,
+      "n_edges": 63,
       "n_queries_executed": 3,
       "nodes_by_type": {
-        "Claim": 39,
-        "Material": 45,
-        "Method": 20,
-        "Metric": 20,
+        "Claim": 52,
+        "Material": 47,
+        "Method": 21,
+        "Metric": 22,
         "Paper": 2,
         "Researcher": 18,
-        "Sample": 30,
-        "Task": 5
+        "Sample": 46,
+        "Task": 6
       },
       "edges_by_type": {
         "authored_by": 18,
-        "compares_with": 3,
-        "instance_of": 24,
-        "measures": 13,
-        "outperforms": 2,
-        "supports": 4,
-        "uses": 13
+        "compares_with": 1,
+        "has_metric": 9,
+        "instance_of": 17,
+        "supports": 6,
+        "uses": 12
       },
-      "answer": "2 papers -> 179 nodes / 77 edges; 46 concept merges with recorded basis, 2 identity collisions deliberately kept apart; every node and edge carries a paragraph-level quote."
+      "answer": "2 papers -> 214 nodes / 63 edges; 47 concept merges with recorded basis, 2 identity collisions deliberately kept apart; every node and edge carries a paragraph-level quote."
     },
     "knowledge_graph": {
       "path": "graph.json",
@@ -297,8 +330,8 @@
       "edge_table": "edges.csv",
       "graphml": "graph.graphml",
       "readable": "graph.md",
-      "n_nodes": 179,
-      "n_edges": 77
+      "n_nodes": 214,
+      "n_edges": 63
     },
     "evidence": "case-demo-lfp",
     "queries": {
@@ -320,38 +353,104 @@
           "question": "两篇论文中的材料是否同一对象，能否合并？",
           "executed": true,
           "n_evidence": 44,
-          "n_undetermined": 0
+          "n_undetermined": 2
         },
         {
           "query_id": "Q3",
           "kind": "comparable_claims",
           "question": "跨篇结论是否可比，哪些存在冲突或不可比？",
           "executed": true,
-          "n_evidence": 9,
-          "n_undetermined": 2
+          "n_evidence": 3,
+          "n_undetermined": 1
         }
       ]
     },
     "uncertainty": [
       {
+        "query_id": "Q2",
+        "item": {
+          "action": "kept_separate",
+          "type": "class_vs_instance",
+          "surface": "carbon",
+          "node_id": "MAT:carbon",
+          "per_paper_instances": {
+            "P1": [
+              "LFP-0 carbon",
+              "carbon-coated LFP"
+            ],
+            "P2": [
+              "Fluorine-containing carbon",
+              "Ionic-liquid-derived fluorine-containing carbon",
+              "N-doped carbon",
+              "Si@N-doped carbon",
+              "[BMIM][PF6]-derived carbon",
+              "fluorine-containing carbon",
+              "heteroatom-doped carbon",
+              "heteroatom-engineered carbon",
+              "ionic-liquid-derived carbon",
+              "ionic-liquid-derived carbon-coated LiFePO4",
+              "multi-element-doped carbon",
+              "nitrogen-doped carbon",
+              "oxygen-containing carbon",
+              "sp2-hybridized carbon",
+              "sp3-hybridized carbon"
+            ]
+          },
+          "reason": "the material class is shared, but each paper's sample codes describe different physical specimens; measurements and conditions stay per paper",
+          "rule": "CLASS_VS_INSTANCE",
+          "impact": "no cross-paper pooling of values that belong to different specimens"
+        }
+      },
+      {
+        "query_id": "Q2",
+        "item": {
+          "action": "kept_separate",
+          "type": "class_vs_instance",
+          "surface": "LiFePO4",
+          "node_id": "MAT:lifepo4",
+          "per_paper_instances": {
+            "P1": [
+              "LFP-0",
+              "LFP-0 carbon",
+              "LFP-10",
+              "LFP-10 cathode",
+              "LFP-10 sample",
+              "LFP-4",
+              "LFP-7",
+              "LFP-7 sample",
+              "carbon-coated LFP",
+              "high-performance LFP",
+              "low-cost LFP",
+              "nano-engineered LFP",
+              "olivine-phase LFP",
+              "olivine-structured LFP"
+            ],
+            "P2": [
+              "LFP-20",
+              "LFP-20 electrode",
+              "LFP-30",
+              "LFP-30 electrode",
+              "LFP-30 sample",
+              "LFP-G sample",
+              "[BMIM][PF6]-modified LFP",
+              "[BMIM][PF6]-modified LiFePO4",
+              "ionic-liquid-derived LiFePO4",
+              "ionic-liquid-derived carbon-coated LiFePO4",
+              "phase-pure LFP",
+              "spent LFP",
+              "surface-engineered LiFePO4"
+            ]
+          },
+          "reason": "the material class is shared, but each paper's sample codes describe different physical specimens; measurements and conditions stay per paper",
+          "rule": "CLASS_VS_INSTANCE",
+          "impact": "no cross-paper pooling of values that belong to different specimens"
+        }
+      },
+      {
         "query_id": "Q3",
         "item": {
           "metric": "capacity",
           "per_paper": {
-            "P2": [
-              {
-                "value_text": "725 mAh g",
-                "condition": null,
-                "paragraph_id": "p5",
-                "quote": "The resulting Si@N-doped carbon exhibited an impressive reversible capacity of 725 mAh g−1 after 100 charge/discharge cycles at a current density of 420 mA g−1."
-              },
-              {
-                "value_text": "1",
-                "condition": null,
-                "paragraph_id": "p41",
-                "quote": "1C, corresponding to about 94% of the theoretical capacity of LiFePO4 (170 mAh g−1)."
-              }
-            ],
             "P1": [
               {
                 "value_text": "7",
@@ -364,61 +463,19 @@
                 "condition": null,
                 "paragraph_id": "p44",
                 "quote": "The nano-LFP particles showed excellent 10C performance with a capacity of over 130 mAh g−1."
-              },
-              {
-                "value_text": "7",
-                "condition": null,
-                "paragraph_id": "p33",
-                "quote": "The LFP-7 sample demonstrates relatively higher initial capacity and better retention over cycles, while the LFP-10 sample achieves the best performance with the highest initial capacity (160 mAh g−1) and minimal capaci…"
-              }
-            ]
-          },
-          "conditions": {
-            "P2": [],
-            "P1": []
-          },
-          "comparable": false,
-          "reason": "different samples and/or test conditions; the numbers are not directly comparable"
-        }
-      },
-      {
-        "query_id": "Q3",
-        "item": {
-          "metric": "discharge capacity",
-          "per_paper": {
-            "P1": [
-              {
-                "value_text": "0%",
-                "condition": "from 0%",
-                "paragraph_id": "p33",
-                "quote": "As shown in , discharge capacity and cycle life increase with the amount of theoretical carbon content from 0% to 10%."
               }
             ],
             "P2": [
               {
-                "value_text": "30",
+                "value_text": "725 mAh g",
                 "condition": null,
-                "paragraph_id": "p41",
-                "quote": "LFP-30 delivers a discharge capacity of approximately 160 mAh g−1 at 0."
-              },
-              {
-                "value_text": "30",
-                "condition": null,
-                "paragraph_id": "p50",
-                "quote": "Electrochemically, LFP-30 delivered a reversible discharge capacity of approximately 160 mAh g−1 at 0."
-              },
-              {
-                "value_text": "130 mAh g",
-                "condition": null,
-                "paragraph_id": "p44",
-                "quote": "The electrode maintains a discharge capacity of approximately 130 mAh g−1 after 381 cycles, demonstrating sustained electrochemical activity during prolonged cycling."
+                "paragraph_id": "p5",
+                "quote": "The resulting Si@N-doped carbon exhibited an impressive reversible capacity of 725 mAh g−1 after 100 charge/discharge cycles at a current density of 420 mA g−1."
               }
             ]
           },
           "conditions": {
-            "P1": [
-              "from 0%"
-            ],
+            "P1": [],
             "P2": []
           },
           "comparable": false,
@@ -427,7 +484,7 @@
       },
       {
         "kind": "not_merged",
-        "surface": "cathode material",
+        "surface": "carbon",
         "reason": "the material class is shared, but each paper's sample codes describe different physical specimens; measurements and conditions stay per paper"
       },
       {

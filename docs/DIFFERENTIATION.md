@@ -20,7 +20,7 @@ skill is genuinely different, so the difference can be checked.
 
 | # | delta | what the baseline cannot do | proof artifact |
 |---|---|---|---|
-| 1 | **Quotes are sliced, not written.** Every node and edge stores `char_start`/`char_end` and the validator re-slices the paragraph and compares byte for byte. | an LLM-written citation can be plausible and wrong; nothing catches it | `provenance_report.json` → `612/612, 100.0%` |
+| 1 | **Quotes are sliced, not written.** Every node and edge stores `char_start`/`char_end` and the validator re-slices the paragraph and compares byte for byte. | an LLM-written citation can be plausible and wrong; nothing catches it | `provenance_report.json` → `658/658, 100.0%` |
 | 2 | **Two-tier identity is structural, not a prompt.** Concept nodes (Method/Metric/Material/Task) may merge with a recorded basis; instance nodes (Sample/Claim/Dataset) carry `source_id` in their id and therefore *cannot* collide. | merging is a judgement call that drifts between runs | `graph.json#merges`, `graph.json#kept_separate`, `rule: CLASS_VS_INSTANCE` |
 | 3 | **Deterministic extraction (0 model requests).** Same input → byte-identical `graph.json`; the validator proves it by running twice. | LLM extraction varies run to run, so no A/B comparison can be trusted | `selfcheck` check `deterministic_graph` |
 | 4 | **Incremental update proven, not promised.** Node ids are content-addressed; `diff` reports stable/added/renumbered counts. | adding a paper silently renumbers or re-derives the old graph | `update_log.json` → `nodes_stable 94, added 85, renumbered 0` |
