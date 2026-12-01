@@ -567,29 +567,11 @@
           "per_paper_instances": {
             "P1": [
               "coated lfp",
-              "coated lfp",
               "lfp-0",
-              "lfp-0",
-              "lfp-0",
-              "lfp-0",
-              "lfp-10",
-              "lfp-10",
-              "lfp-10",
-              "lfp-10",
-              "lfp-10",
-              "lfp-10",
-              "lfp-10",
-              "lfp-10",
               "lfp-10",
               "lfp-10 cathode",
               "lfp-10 sample",
-              "lfp-10 sample",
               "lfp-4",
-              "lfp-4",
-              "lfp-4",
-              "lfp-4",
-              "lfp-7",
-              "lfp-7",
               "lfp-7",
               "lfp-7 sample",
               "lfp cathode",
@@ -598,51 +580,12 @@
             "P2": [
               "coated lifepo4",
               "lfp-20",
-              "lfp-20",
-              "lfp-20",
-              "lfp-20",
-              "lfp-20",
-              "lfp-20",
-              "lfp-20",
-              "lfp-20",
-              "lfp-20",
-              "lfp-20",
-              "lfp-20",
-              "lfp-20",
-              "lfp-20",
               "lfp-20 electrode",
               "lfp-30",
-              "lfp-30",
-              "lfp-30",
-              "lfp-30",
-              "lfp-30",
-              "lfp-30",
-              "lfp-30",
-              "lfp-30",
-              "lfp-30",
-              "lfp-30",
-              "lfp-30",
-              "lfp-30",
-              "lfp-30",
-              "lfp-30",
-              "lfp-30",
-              "lfp-30",
-              "lfp-30",
-              "lfp-30",
-              "lfp-30",
-              "lfp-30",
               "lfp-30 electrode",
-              "lfp-30 electrode",
-              "lfp-30 electrode",
-              "lfp-30 electrode",
-              "lfp-30 electrode",
-              "lfp-30 electrode",
-              "lfp-30 electrode",
-              "lfp-30 sample",
               "lfp-30 sample",
               "lfp electrode",
               "lfp-g sample",
-              "modified lfp",
               "modified lfp",
               "modified lifepo4",
               "spent lfp"
@@ -953,9 +896,7 @@
           "reason": "same material class, but each paper reports its own samples/conditions; values are not pooled",
           "per_paper_instances": {
             "P1": [
-              "improving cathode",
-              "lfp-10 cathode",
-              "lfp cathode"
+              "improving cathode"
             ],
             "P2": [
               "the cathode"
@@ -1537,10 +1478,10 @@
                 "quote": "The nano-LFP particles showed excellent 10C performance with a capacity of over 130 mAh g−1."
               },
               {
-                "value_text": "4",
+                "value_text": "7",
                 "condition": null,
                 "paragraph_id": "p33",
-                "quote": "Adding 10% citric acid (LFP-4) improves performance but still results in significant capacity fading."
+                "quote": "The LFP-7 sample demonstrates relatively higher initial capacity and better retention over cycles, while the LFP-10 sample achieves the best performance with the highest initial capacity (160 mAh g−1) and minimal capaci…"
               }
             ]
           },
@@ -1627,10 +1568,10 @@
       },
       {
         "source_id": "P1",
-        "value_text": "4",
+        "value_text": "7",
         "condition": null,
         "paragraph_id": "p33",
-        "quote": "Adding 10% citric acid (LFP-4) improves performance but still results in significant capacity fading."
+        "quote": "The LFP-7 sample demonstrates relatively higher initial capacity and better retention over cycles, while the LFP-10 sample achieves the best performance with the highest initial capacity (160 mAh g−1) and minimal capaci…"
       },
       {
         "source_id": "P1",
@@ -1693,10 +1634,10 @@
               "quote": "The nano-LFP particles showed excellent 10C performance with a capacity of over 130 mAh g−1."
             },
             {
-              "value_text": "4",
+              "value_text": "7",
               "condition": null,
               "paragraph_id": "p33",
-              "quote": "Adding 10% citric acid (LFP-4) improves performance but still results in significant capacity fading."
+              "quote": "The LFP-7 sample demonstrates relatively higher initial capacity and better retention over cycles, while the LFP-10 sample achieves the best performance with the highest initial capacity (160 mAh g−1) and minimal capaci…"
             }
           ]
         },

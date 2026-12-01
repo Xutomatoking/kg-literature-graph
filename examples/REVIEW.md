@@ -9,7 +9,7 @@ Every claim below can be checked against the committed output.
 
 ## What the run got right
 
-- **Provenance is exact.** 671 references, all re-sliced and compared: 100 %.
+- **Provenance is exact.** 612 references, all re-sliced and compared: 100 %.
   No quote was written by hand; truncation shrinks the span instead of appending
   "…", so equality survives.
 - **Identity decisions are structural.** `LiFePO4` merges across the two papers
@@ -26,7 +26,7 @@ Every claim below can be checked against the committed output.
 |---|---|---|---|---|
 | 1 | relation recall is low | 13 `measures` edges from 74 metric mentions (about 75 % precision on a spot check) | `measures` needs a connective; a number-only fallback was added, trading precision for recall | queries about reported values are thinner than the papers allow |
 | 2 | subject attachment is sometimes wrong | an edge whose subject is the generic `carbon` instead of the sample | nearest-compatible-argument heuristic, no dependency parse | a reviewer who opens that edge sees a true sentence but a weak subject |
-| 3 | `instance_of` is over-produced | 83 edges, several from sample codes that merely look alike | `sample code → material` linking fires whenever the material string occurs in the sample string | inflated edge count; some pairs are associations, not stated facts |
+| 3 | `instance_of` was over-produced (fixed) | 83 edges before the fix, 24 after | the link fired for every material in the sentence and repeated per paragraph | inflated edge count; now one edge per sample, nearest material only |
 | 4 | no `contradicts` edge on this corpus | `contradicts` absent from `edges_by_type` | needs a shared metric, opposite polarity **and** a contrast cue; these two papers never disagree explicitly | reported honestly as `edge_types_missing: ["contradicts"]`, not fabricated |
 | 5 | tables are under-used | capacity values that live only in a table cell are not captured | only captions are read; cell text is skipped | some numbers never enter the graph |
 | 6 | formula noise survives at the edges | `CF2`, `CH3COO` appear as Material | chemically valid parse, but they are fragments of a larger species | minor precision loss in the material list |

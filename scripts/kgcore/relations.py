@@ -50,6 +50,11 @@ NEGATIVE = re.compile(r"\b(?:lower than|less than|worse than|inferior to|decreas
 POSITIVE = re.compile(r"\b(?:higher|increas\w*|enhanc\w*|improv\w*|promising|superior|boost\w*|facilitat\w*)\b", re.I)
 CONTRAST_CUE = re.compile(r"\b(?:in contrast|contrary to|whereas|unlike|however|conflict\w*|inconsistent with|contradict\w*)\b", re.I)
 NUMBER = re.compile(r"\d+(?:\.\d+)?\s*(?:%|mAh|mA|S\s*cm|S/cm|nm|mV|V\b|\u00b0C|\u2103|h\b|cycles?|F\s*g|W\s*kg|MPa|ppm|mol)", re.I)
+# a value that actually measures something, e.g. "725 mAh g-1", "94 %", "0.8 S cm-1"
+UNIT = re.compile(
+    r"\d+(?:\.\d+)?\s*(?:%|mAh\s*g(?:\^?-?1)?|mAh/g|mAh|mA\s*h|mA\s*g(?:\^?-?1)?|mA/g|"
+    r"S\s*cm(?:\^?-?1)?|S/cm|nm|\u00b5m|\u03bcm|mV|\u00b0C|\u2103|MPa|ppm|mol|W\s*kg(?:\^?-?1)?|F\s*g(?:\^?-?1)?)",
+    re.I)
 CONDITION = re.compile(
     r"(?:\bat\b|\bunder\b|\bfrom\b|\bbetween\b)\s+"
     r"(?:-?\d+(?:\.\d+)?\s*(?:\u00b0C|\u2103|C\b|K\b|V\b|MPa|bar|mA|A\s*g|mAh|h\b|cycles?|%))",
@@ -103,9 +108,16 @@ def _pairs(local, ctx):
                 # are adjacent, otherwise it is plain co-occurrence.
                 numbers = (a["type"] == "Metric" and b["type"] in ("Sample", "Material", "Task")) or \
                           (b["type"] == "Metric" and a["type"] in ("Sample", "Material", "Task"))
-                if numbers and ctx["has_number"] and len(gap) <= 60:
+                if numbers and len(gap) <= 60:
                     metric, subject = (a, b) if a["type"] == "Metric" else (b, a)
-                    out.append(_edge("measures", subject, metric, ctx, gap, 0.55))
+                    rel_metric = metric["start"] - ctx["s_start"]
+                    # the value normally follows the metric ("capacity of 725 mAh g-1");
+                    # a percentage that precedes it is usually a recipe, not a result
+                    window = ctx["sentence"][rel_metric: rel_metric + 120]
+                    # "10% citric acid" is a number, not a measurement of the metric;
+                    # require a value that carries a unit next to the metric.
+                    if UNIT.search(window):
+                        out.append(_edge("measures", subject, metric, ctx, gap, 0.55))
                 continue
             rel, weight = cue
             if rel == "measures" and not ctx["has_number"]:

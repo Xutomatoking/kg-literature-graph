@@ -77,6 +77,8 @@ def build_result(corpus, graph, queries, provenance, coverage, status=None, incr
     if any(not d.get("has_explicit_pids") for d in docs):
         limitations.append("at least one source lacked paragraph ids; deterministic ids (p1..pN) were assigned")
 
+    unreported = _unreported(graph, coverage, docs)
+
     result = {
         "case_id": corpus.get("case_id") or (corpus.get("case") or {}).get("case_id") or "",
         "status": status,
@@ -119,6 +121,7 @@ def build_result(corpus, graph, queries, provenance, coverage, status=None, incr
             "ledger": "graph.json#merges",
         },
         "coverage": coverage,
+        "unreported": unreported,
         "uncertainty": uncertainty[:40],
         "limitations": limitations,
         "change_log": _change_log(graph, incremental_report),
@@ -199,6 +202,27 @@ def _change_log(graph, incremental_report=None):
         "renumbering": "none",
         "added_documents": [d.get("source_id") for d in graph.get("documents", [])],
     }
+
+
+def _unreported(graph, coverage, docs):
+    """Things the material does not say — stated as gaps, never filled in."""
+    items = []
+    for row in graph.get("comparisons") or []:
+        if row.get("verdict") == "comparable":
+            continue
+        items.append("%s：两篇的数值不可直接比较（%s）" % (row.get("metric"), row.get("reason")))
+    edge_types = {edge["type"] for edge in graph.get("edges") or []}
+    if "contradicts" not in edge_types:
+        items.append("未发现跨篇明确的矛盾陈述；这不代表两篇结论一致，只表示没有可直接引用的对立证据")
+    for missing in coverage.get("edge_types_missing") or []:
+        items.append("材料中未出现 %s 关系的直接证据（无同句线索）" % missing)
+    for doc in docs:
+        sid = doc.get("source_id")
+        present = {node["type"] for node in graph.get("nodes") or [] if sid in node.get("source_ids", [])}
+        for wanted in ("Material", "Method", "Metric", "Claim"):
+            if wanted not in present:
+                items.append("论文 %s 未抽到 %s 类实体：可能确实未报告，也可能未被规则覆盖" % (sid, wanted))
+    return items
 
 
 def _value_for(field, result):

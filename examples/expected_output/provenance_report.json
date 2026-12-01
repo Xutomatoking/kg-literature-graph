@@ -1,15 +1,15 @@
 {
   "ok": true,
   "quotes": {
-    "checked": 671,
-    "verified": 671,
+    "checked": 612,
+    "verified": 612,
     "failed": 0,
     "verified_pct": 100.0,
     "method": "paragraph_text[char_start:char_end] == quote"
   },
   "counts": {
     "nodes": 179,
-    "edges": 136,
+    "edges": 77,
     "merges": 46,
     "kept_separate": 2
   },
@@ -34,17 +34,17 @@
       "contradicts"
     ],
     "evidence_strength": {
-      "direct": 118,
+      "direct": 59,
       "supported": 18
     },
     "per_source": {
       "P1": {
         "nodes": 94,
-        "edges": 55
+        "edges": 35
       },
       "P2": {
         "nodes": 131,
-        "edges": 81
+        "edges": 42
       }
     }
   },

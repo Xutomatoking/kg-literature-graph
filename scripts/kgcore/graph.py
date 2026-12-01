@@ -346,6 +346,7 @@ def _instance_edges(doc, mentions, index, nodes):
     for para in doc.get("paragraphs", []):
         local = sorted(by_para.get(para["paragraph_id"], []), key=lambda m: m["start"])
         for sample in [m for m in local if m["type"] == "Sample"]:
+            candidates = []
             for mat in local:
                 if mat["type"] != "Material":
                     continue
@@ -353,10 +354,14 @@ def _instance_edges(doc, mentions, index, nodes):
                     continue
                 if mat["surface"].lower() not in sample["surface"].lower():
                     continue
-                sid = index.get(("Sample", sample["canonical"], sample["source_id"]))
-                mid = index.get(("Material", mat["canonical"], None))
-                if not sid or not mid:
-                    continue
+                candidates.append((abs(mat["start"] - sample["start"]), mat))
+            if not candidates:
+                continue
+            # one instance link per sample: the nearest material, not every material in the sentence
+            _distance, mat = min(candidates, key=lambda item: item[0])
+            sid = index.get(("Sample", sample["canonical"], sample["source_id"]))
+            mid = index.get(("Material", mat["canonical"], None))
+            if sid and mid:
                 out.append({
                     "id": "E:instance_of:%s" % short_hash("%s|%s|%s" % (sid, mid, para["paragraph_id"])),
                     "type": "instance_of",
@@ -389,7 +394,10 @@ def _lookup(men, index, nodes):
 def _dedupe_edges(edges):
     seen = {}
     for edge in edges:
-        key = (edge["type"], edge["subject_id"], edge["object_id"], edge["paragraph_id"])
+        # instance links are a property of the pair, not of one paragraph:
+        # keep a single edge even when the sample recurs across sections
+        paragraph_key = "" if edge["type"] == "instance_of" else edge["paragraph_id"]
+        key = (edge["type"], edge["subject_id"], edge["object_id"], paragraph_key)
         prev = seen.get(key)
         if prev is None or edge["confidence"] > prev["confidence"]:
             seen[key] = edge

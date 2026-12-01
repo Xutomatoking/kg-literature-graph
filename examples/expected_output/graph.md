@@ -11,21 +11,21 @@ Case: `case-demo-lfp`
 
 ## Graph size
 
-- nodes: **179**  edges: **136**
+- nodes: **179**  edges: **77**
 - nodes by type: Claim=39, Material=45, Method=20, Metric=20, Paper=2, Researcher=18, Sample=30, Task=5
-- edges by type: authored_by=18, compares_with=3, instance_of=83, measures=13, outperforms=2, supports=4, uses=13
-- edges by evidence strength: direct=118, supported=18
+- edges by type: authored_by=18, compares_with=3, instance_of=24, measures=13, outperforms=2, supports=4, uses=13
+- edges by evidence strength: direct=59, supported=18
 
 ## Most connected nodes
 
 | node | type | degree | papers |
 |---|---|---|---|
-| LiFePO4 | Material | 91 | P1, P2 |
-| lfp-30 | Sample | 26 | P2 |
-| lfp-20 | Sample | 16 | P2 |
+| LiFePO4 | Material | 34 | P1, P2 |
 | P1 | Paper | 9 | P1 |
 | P2 | Paper | 9 | P2 |
-| lfp-10 | Sample | 9 | P1 |
+| lfp-30 | Sample | 7 | P2 |
+| capacity | Metric | 5 | P1, P2 |
+| discharge capacity | Metric | 4 | P1, P2 |
 
 ## Edges (first 40)
 
@@ -52,27 +52,27 @@ Case: `case-demo-lfp`
 | compares_with | LiFePO4 | PF6 | supported | P2 | p45 |
 | compares_with | lfp-30 | LiFePO4 | supported | P2 | p29 |
 | compares_with | lfp-30 | lfp-20 | supported | P2 | p29 |
-| instance_of | coated lfp | LiFePO4 | direct | P1 | p31 |
 | instance_of | coated lfp | LiFePO4 | direct | P1 | p5 |
 | instance_of | coated lifepo4 | LiFePO4 | direct | P2 | tab2 |
 | instance_of | improving cathode | cathode material | direct | P1 | p1 |
-| instance_of | lfp-0 | LiFePO4 | direct | P1 | fig7 |
 | instance_of | lfp-0 | LiFePO4 | direct | P1 | p11 |
-| instance_of | lfp-0 | LiFePO4 | direct | P1 | p33 |
-| instance_of | lfp-0 | LiFePO4 | direct | P1 | p39 |
-| instance_of | lfp-10 | LiFePO4 | direct | P1 | fig6 |
-| instance_of | lfp-10 | LiFePO4 | direct | P1 | fig7 |
 | instance_of | lfp-10 | LiFePO4 | direct | P1 | p11 |
-| instance_of | lfp-10 | LiFePO4 | direct | P1 | p12 |
-| instance_of | lfp-10 | LiFePO4 | direct | P1 | p29 |
-| instance_of | lfp-10 | LiFePO4 | direct | P1 | p36 |
-| instance_of | lfp-10 | LiFePO4 | direct | P1 | p37 |
-| instance_of | lfp-10 | LiFePO4 | direct | P1 | p39 |
-| instance_of | lfp-10 | LiFePO4 | direct | P1 | p44 |
-| instance_of | lfp-10 cathode | cathode material | direct | P1 | fig7 |
 | instance_of | lfp-10 cathode | LiFePO4 | direct | P1 | fig7 |
+| instance_of | lfp-10 sample | LiFePO4 | direct | P1 | p33 |
+| instance_of | lfp-20 | LiFePO4 | direct | P2 | p11 |
+| instance_of | lfp-20 electrode | LiFePO4 | direct | P2 | p46 |
+| instance_of | lfp-30 | LiFePO4 | direct | P2 | p11 |
+| instance_of | lfp-30 electrode | LiFePO4 | direct | P2 | p32 |
+| instance_of | lfp-30 sample | LiFePO4 | direct | P2 | p41 |
+| instance_of | lfp-4 | LiFePO4 | direct | P1 | p11 |
+| instance_of | lfp-7 | LiFePO4 | direct | P1 | p11 |
+| instance_of | lfp-7 sample | LiFePO4 | direct | P1 | p33 |
+| instance_of | lfp cathode | LiFePO4 | direct | P1 | p6 |
+| instance_of | lfp electrode | LiFePO4 | direct | P2 | p16 |
+| instance_of | lfp-g sample | LiFePO4 | direct | P2 | p24 |
+| instance_of | lfp sample | LiFePO4 | direct | P1 | p29 |
 
-_96 further edges are in edges.csv / graph.json._
+_37 further edges are in edges.csv / graph.json._
 
 ## Merge decisions
 
