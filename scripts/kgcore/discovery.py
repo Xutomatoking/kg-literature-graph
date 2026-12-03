@@ -14,6 +14,7 @@ the second paper.
 from __future__ import annotations
 
 import os
+import re
 
 from . import jats
 from .util import norm_space, read_json, read_text, short_hash
@@ -37,6 +38,7 @@ def discover(input_dir: str) -> dict:
 
     json_files = [p for p in files if p.lower().endswith(".json")]
     xml_files = [p for p in files if p.lower().endswith((".xml", ".jats", ".nxml"))]
+    pdf_files = [p for p in files if p.lower().endswith(".pdf")]
     text_files = [p for p in files if p.lower().endswith((".md", ".txt"))]
 
     # case.json first: it tells us the case id and (when present) the contract.
@@ -85,6 +87,11 @@ def discover(input_dir: str) -> dict:
         except Exception as exc:  # noqa: BLE001
             warnings.append("%s: JATS parse failed (%s)" % (os.path.basename(path), exc))
 
+    for path in pdf_files:
+        doc = _doc_from_pdf(path, warnings)
+        if doc:
+            docs.append(doc)
+
     for path in json_files:
         if path in seen_paths:
             continue
@@ -117,11 +124,126 @@ def discover(input_dir: str) -> dict:
         "input_dir": input_dir,
         "case": case if isinstance(case, dict) else {},
         "task_md": task_md,
+        "task_questions": _questions_from_task(task_md),
+        "tasks": _tasks_from(task_md, case if isinstance(case, dict) else {}),
         "documents": docs,
         "manifest": manifest,
         "warnings": warnings,
         "files": [os.path.relpath(p, input_dir).replace("\\", "/") for p in files],
     }
+
+
+TASK_ACTIONS = [
+    ("list", ("列出", "列举", "哪些", "有哪些", "清单", "汇总", "list", "enumerate")),
+    ("compare", ("比较", "对比", "异同", "差异", "compare", "contrast", "differ")),
+    ("explain", ("说明", "解释", "阐述", "为什么", "原因", "explain", "why", "reason")),
+    ("record", ("记录", "登记", "标注", "record", "log")),
+    ("judge", ("判断", "是否", "能否", "有没有", "determine", "whether", "judge")),
+    ("summarize", ("总结", "概括", "归纳", "summarize", "summary")),
+    ("extract", ("抽取", "提取", "找出", "识别", "extract", "identify", "find")),
+]
+
+
+def _action_of(text):
+    low = text.lower()
+    for action, cues in TASK_ACTIONS:
+        if any(cue in low for cue in cues):
+            return action
+    return None
+
+
+def _is_question(text):
+    return text.rstrip().endswith(("?", "\uff1f"))
+
+
+def _split_subtasks(text):
+    """Split "compare X and explain Y" into tasks, but never split inside a word.
+
+    Splitting on every "\u5e76" broke "\u5408\u5e76" (merge) into "\u5408" + "\u5e76";
+    the conjunction only counts when the next character starts another action.
+    """
+    parts = [p.strip() for p in re.split(
+        r"(?:\uff1b|;|\n|(?<![\u5408\u4e14\u5e76])[*\uff0c\s]*\u5e76(?=[\u5217\u6bd4\u8bf4\u8bb0\u5224\u603b\u5206\u62bd\u7ed9\u67e5\u5217])"
+        r"|\uff0c\s*(?:\u7136\u540e|\u540c\u65f6|\u63a5\u7740)(?=[\u5217\u6bd4\u8bf4\u8bb0\u5224\u603b\u5206\u62bd\u7ed9\u67e5\u5217]))",
+        text) if p.strip()]
+    out = []
+    for part in parts:
+        if not out:
+            out.append(part)
+        elif _action_of(part) or _is_question(part):
+            out.append(part)
+        else:
+            out[-1] = out[-1] + "\uff0c" + part
+    return out or [text.strip()]
+
+
+def _tasks_from(task_md, case):
+    """Inventory of requested tasks from task.md and case.json.
+
+    Recognises questions, imperatives, numbered items and multiple subtasks in
+    one sentence. No new file: the inventory travels in discovery_report.json
+    and result.json.
+    """
+    raw = []
+    if isinstance(case, dict):
+        for key in ("questions", "tasks", "qa", "question_list", "\u95ee\u7b54\u9898", "\u95ee\u9898", "\u9898\u76ee"):
+            value = case.get(key)
+            if isinstance(value, list):
+                for index, item in enumerate(value):
+                    if isinstance(item, str) and item.strip():
+                        raw.append((item.strip(), "case.json:%s[%d]" % (key, index)))
+                    elif isinstance(item, dict):
+                        text = item.get("question") or item.get("text") or item.get("task")
+                        if text:
+                            raw.append((str(text).strip(), "case.json:%s[%d]" % (key, index)))
+            elif isinstance(value, str) and value.strip():
+                raw.append((value.strip(), "case.json:%s" % key))
+
+    for lineno, line in enumerate((task_md or "").split("\n"), 1):
+        text = line.strip()
+        if not text or text.startswith("#") or text.startswith("```"):
+            continue
+        text = re.sub(r"^[-*+]\s+", "", text)
+        text = re.sub(r"^\d+[.)\u3001]\s*", "", text)
+        text = re.sub(r"^[\uff08(]\d+[\uff09)]\s*", "", text)
+        if len(text) < 6:
+            continue
+        if _action_of(text) or _is_question(text) or text.startswith(("\u5217\u51fa", "\u6bd4\u8f83", "\u8bf4\u660e", "\u8bb0\u5f55", "\u5224\u65ad")):
+            raw.append((text, "task.md:%d" % lineno))
+
+    tasks = []
+    seen = set()
+    for text, source in raw:
+        for piece in _split_subtasks(text):
+            action = _action_of(piece)
+            if action is None and not _is_question(piece):
+                continue
+            key = re.sub(r"\s+", "", piece.lower())
+            if key in seen:
+                continue
+            seen.add(key)
+            tasks.append({
+                "task_id": "T%d" % (len(tasks) + 1),
+                "text": piece,
+                "action": action or "answer",
+                "source": source,
+                "croles": [],
+            })
+    return tasks
+
+
+def _questions_from_task(task_md):
+    """Question-like lines in task.md, so case questions are answered even when
+    case.json carries none. Only lines that end with a question mark are taken."""
+    out = []
+    for raw in (task_md or "").split("\n"):
+        line = raw.strip().lstrip("-*0123456789. ").strip()
+        if len(line) < 8 or len(line) > 200:
+            continue
+        if line.endswith("?") or line.endswith("\uff1f"):
+            if line not in out:
+                out.append(line)
+    return out[:10]
 
 
 def _walk(root: str):
@@ -345,6 +467,77 @@ def _as_list(val):
     if isinstance(val, str) and val.strip():
         return [val.strip()]
     return []
+
+
+def _doc_from_pdf(path, warnings):
+    """PDF -> Document. Tries pdftotext first, then pypdf; never raises."""
+    text = ""
+    try:
+        import subprocess
+        proc = subprocess.run(["pdftotext", "-layout", path, "-"],
+                              capture_output=True, text=True, timeout=180)
+        if proc.returncode == 0 and proc.stdout.strip():
+            text = proc.stdout
+    except Exception:  # noqa: BLE001 - tool missing or blocked; try the library
+        pass
+    if not text.strip():
+        try:
+            from pypdf import PdfReader
+            reader = PdfReader(path)
+            text = "\n\n".join((page.extract_text() or "") for page in reader.pages)
+        except Exception as exc:  # noqa: BLE001
+            warnings.append("%s: PDF unreadable (%s)" % (os.path.basename(path), exc))
+            return None
+    if not text.strip():
+        warnings.append("%s: PDF has no extractable text (scanned image?)" % os.path.basename(path))
+        return None
+
+    blocks = [norm_space(b) for b in re.split(r"\n\s*\n", text) if norm_space(b)]
+    if len(blocks) < 5:
+        # pdftotext -layout often keeps hard wraps; merge lines into paragraphs
+        merged, buf = [], []
+        for line in text.split("\n"):
+            line = line.strip()
+            if not line:
+                continue
+            buf.append(line)
+            joined = " ".join(buf)
+            if len(joined) >= 300 and line.endswith((".", "。", "!", "?")):
+                merged.append(norm_space(joined))
+                buf = []
+        if buf:
+            merged.append(norm_space(" ".join(buf)))
+        blocks = [b for b in merged if b]
+
+    paras = []
+    n = 0
+    for cleaned in blocks:
+        if len(cleaned) < 40:
+            continue
+        n += 1
+        paras.append({
+            "paragraph_id": "p%d" % n,
+            "section": "",
+            "order": n,
+            "text": cleaned,
+            "kind": "body",
+            "pid_source": "pdf",
+        })
+    if not paras:
+        warnings.append("%s: PDF produced no usable paragraphs" % os.path.basename(path))
+        return None
+    return {
+        "source_id": _sid_from_name(path),
+        "title": "",
+        "doi": None,
+        "authors": [],
+        "license": "",
+        "file": os.path.basename(path),
+        "format": "pdf",
+        "paragraphs": paras,
+        "n_paragraphs": len(paras),
+        "has_explicit_pids": False,
+    }
 
 
 def _doc_from_text(text, source_id, filename):

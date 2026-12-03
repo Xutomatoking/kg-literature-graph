@@ -39,3 +39,22 @@ python3 scripts/kg.py doctor --input /input      # what was actually detected
 python3 scripts/kg.py validate --input /input --out /app/output
 python3 scripts/kg.py selfcheck --out /tmp/sc    # regression against the demo case
 ```
+
+## Known boundary (2026-12-03)
+
+Relation extraction is **not general** at this revision. Measured on two frozen
+human gold sets:
+
+| Set | Rows | Recall | Candidate precision |
+|---|---|---|---|
+| Round 3 (development) | 74 | 12/74 = 16.2% | 9/20 (raw) |
+| Round 4 (independent) | 57 | 2/57 = **3.5%** | **3/10 = 30%** |
+
+- A 100% quote re-slice proves *location*, not *semantics*; round 4 had three
+  correct locations bound to the wrong subject or aspect.
+- `regulates` (20 rows) and `supports` (12 rows) in the independent set produced
+  **no** correct edges; the extractor currently only handles "material — metric —
+  condition" phrasing.
+- Improvement over the original `kg-skill-v2` (12/74 vs 0/74 on the same set) is
+  real but **not evidence of an 80-point submission**.
+

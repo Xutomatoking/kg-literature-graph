@@ -1,10 +1,10 @@
 # Demo case (development fixture only)
 
-Two independent open-access papers on LiFePO4 cathodes are supplied as JATS
-(`primary-publisher.xml`, `secondary-publisher.xml`), a paragraph index
-(`material.json`), per-paper views (`primary-material.json`,
+Two independent open-access papers on LiFePO4 cathodes are supplied as a
+paragraph index (`material.json`), per-paper views (`primary-material.json`,
 `secondary-material.json`) and a corpus manifest with DOI, authors, hash and
-licence.
+licence. The loader also accepts JATS XML directly; this bundle ships the JSON
+view so the example stays inside the text-file types the platform accepts.
 
 Build one graph that keeps both papers' nodes, relations and sources. Record the
 basis for every cross-paper merge and every deliberate non-merge. Run at least

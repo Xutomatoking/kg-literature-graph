@@ -1,22 +1,64 @@
 {
   "ok": true,
   "quotes": {
-    "checked": 658,
-    "verified": 658,
+    "checked": 565,
+    "verified": 565,
     "failed": 0,
     "verified_pct": 100.0,
     "method": "paragraph_text[char_start:char_end] == quote"
   },
+  "artifacts": {
+    "graph_nodes": {
+      "checked": 485,
+      "verified": 485,
+      "failed": 0
+    },
+    "graph_edges": {
+      "checked": 80,
+      "verified": 80,
+      "failed": 0
+    },
+    "queries": {
+      "checked": 51,
+      "verified": 51,
+      "failed": 0
+    },
+    "tasks": {
+      "checked": 4,
+      "verified": 4,
+      "failed": 0
+    },
+    "task_items": {
+      "checked": 0,
+      "verified": 0,
+      "failed": 0,
+      "rule": "a confirmed item needs a verifiable quote from each paper"
+    },
+    "comparisons": {
+      "checked": 2,
+      "verified": 2,
+      "failed": 0
+    },
+    "merges": {
+      "checked": 116,
+      "verified": 116,
+      "failed": 0
+    }
+  },
   "counts": {
-    "nodes": 214,
-    "edges": 63,
-    "merges": 47,
+    "nodes": 203,
+    "edges": 80,
+    "merges": 40,
     "kept_separate": 2
+  },
+  "query_evidence": {
+    "checked": 51,
+    "failed": 0
   },
   "coverage": {
     "node_types_present": {
       "Researcher": 18,
-      "Material": 47,
+      "Material": 36,
       "Method": 21,
       "Task": 6,
       "Metric": 22,
@@ -24,10 +66,10 @@
     },
     "node_types_missing": [],
     "edge_types_present": {
-      "uses": 12,
+      "uses": 13,
       "compares_with": 1,
       "outperforms": 0,
-      "supports": 6,
+      "supports": 5,
       "contradicts": 0
     },
     "edge_types_missing": [
@@ -35,17 +77,17 @@
       "contradicts"
     ],
     "evidence_strength": {
-      "direct": 52,
-      "supported": 11
+      "direct": 68,
+      "supported": 12
     },
     "per_source": {
       "P1": {
-        "nodes": 107,
-        "edges": 25
+        "nodes": 101,
+        "edges": 32
       },
       "P2": {
-        "nodes": 154,
-        "edges": 38
+        "nodes": 142,
+        "edges": 48
       }
     }
   },

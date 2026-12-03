@@ -133,7 +133,16 @@ def split_sentences(text: str):
                 k += 1
             ok = k < n and (ch in CJK_END or text[k].isupper() or text[k].isdigit()
                             or text[k] in "(\"'")
+            # 图注式小写开头："… temperature range. a–e shows the Nyquist plots"
+            if not ok and k < n and ch == ".":
+                nxt = re.match(r"(?:[a-e](?:[\u2013-][a-e])?|shows|summarizes|presents|"
+                               r"illustrates|depicts)\b", text[k:k + 14])
+                if nxt:
+                    ok = True
             if ch == "." and ok:
+                # 数字内部的小数点不是句号："1.77" / "0.05C" 不能切句
+                if i > 0 and i + 1 < n and text[i - 1].isdigit() and text[i + 1].isdigit():
+                    ok = False
                 tail = text[start:i]
                 word = re.search(r"([A-Za-z][A-Za-z.]*)$", tail)
                 if word:
@@ -160,3 +169,53 @@ def truncate(text: str, limit: int = 240) -> str:
 
 def md_escape(text: str) -> str:
     return str(text).replace("|", "\\|").replace("\n", " ")
+
+
+# Unit families: a capacity must be quoted in mAh, an efficiency in %, and so on.
+# Without this, "pH 7" or "10C" next to a metric gets reported as its value.
+UNIT_FAMILIES = {
+    "capacity": ("mAh",),
+    "discharge capacity": ("mAh",),
+    "charge capacity": ("mAh",),
+    "specific capacity": ("mAh",),
+    "capacity retention": ("%",),
+    "coulombic efficiency": ("%",),
+    "initial coulombic efficiency": ("%",),
+    "cycling stability": ("%",),
+    "energy efficiency": ("%",),
+    "ionic conductivity": ("S cm", "S/cm", "mS"),
+    "electronic conductivity": ("S cm", "S/cm", "mS"),
+    "particle size": ("nm", "\u00b5m", "\u03bcm"),
+    "surface area": ("m2", "m\u00b2"),
+    "energy density": ("Wh",),
+    "power density": ("W",),
+    "impedance": ("\u03a9", "ohm"),
+    "overpotential": ("mV", "V"),
+}
+
+GENERIC_VALUE = re.compile(
+    r"(\d+(?:\.\d+)?)\s*(%|mAh\s*g(?:\^?-?1)?|mAh/g|mAh|mA\s*g(?:\^?-?1)?|mA/g|"
+    r"S\s*cm(?:\^?-?1)?|S/cm|nm|\u00b5m|\u03bcm|mV|V\b|\u00b0C|\u2103|MPa|ppm|mol)", re.I)
+
+
+def value_near(quote: str, metric: str):
+    """The value that belongs to ``metric`` in ``quote``, or None.
+
+    Only numbers carrying a unit of the metric's own family count, so a nearby
+    pH or C-rate cannot be mistaken for the measurement.
+    """
+    if not quote:
+        return None
+    low = metric.lower()
+    idx = quote.lower().find(low)
+    window = quote[max(0, idx - 40): idx + 160] if idx >= 0 else quote
+    family = UNIT_FAMILIES.get(low)
+    if family:
+        for unit in family:
+            pattern = re.compile(r"(\d+(?:\.\d+)?)\s*" + re.escape(unit), re.I)
+            match = pattern.search(window)
+            if match:
+                return match.group(0).strip()
+        return None
+    match = GENERIC_VALUE.search(window)
+    return match.group(0).strip() if match else None

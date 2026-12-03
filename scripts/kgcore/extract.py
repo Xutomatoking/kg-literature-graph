@@ -24,6 +24,7 @@ ENTITY_TYPES = {
     "Material": {"prefix": "MAT", "scope": "concept", "zh": "材料"},
     "Sample": {"prefix": "SMP", "scope": "instance", "zh": "样品/实例"},
     "Method": {"prefix": "MTH", "scope": "concept", "zh": "方法"},
+    "Equipment": {"prefix": "EQP", "scope": "concept", "zh": "设备"},
     "Task": {"prefix": "TSK", "scope": "concept", "zh": "任务"},
     "Metric": {"prefix": "MET", "scope": "concept", "zh": "指标"},
     "Claim": {"prefix": "CLM", "scope": "instance", "zh": "结论"},
@@ -143,6 +144,84 @@ MATERIAL_NOUNS = {
     "cell line": "cell line", "tissue": "tissue", "catalyst": "catalyst",
     "quantum dot": "quantum dot", "zeolite": "zeolite", "scaffold": "scaffold",
     "biomaterial": "biomaterial", "gene": "gene", "plasmid": "plasmid",
+    # acids / reagent mixtures in metallurgical and analytical papers
+    "hcl": "HCl", "hno3": "HNO\u2083", "acid mixture": "acid mixture",
+    "oxalic acid": "oxalic acid", "sulfuric acid": "sulfuric acid",
+    "nitric acid": "nitric acid", "hydrochloric acid": "hydrochloric acid",
+}
+
+# 阶段一：过程 / 拟合模型（作为 Method）
+METHODS.update({
+    "digestion": "digestion", "microwave digestion": "microwave digestion",
+    "acid digestion": "acid digestion", "leaching": "leaching",
+    "precipitation": "precipitation", "filtration": "filtration",
+    "washing": "washing", "drying": "drying", "sintering": "sintering",
+    "lithiation": "lithiation", "carbonization": "carbonization",
+    "purification": "purification", "separation": "separation",
+    "pfo model": "PFO model", "avrami model": "Avrami model", "scd model": "SCD model",
+    "shrinking core model": "shrinking core model",
+    "response surface methodology": "response surface methodology",
+    "first-order model": "first-order model", "second-order model": "second-order model",
+    # 多词分析/过程短语（保守清单，不做通用 NP 切分）
+    "microwave digestion procedure": "microwave digestion procedure",
+    "digestion procedure": "digestion procedure",
+    "temperature study": "temperature study",
+    "numerical optimization": "numerical optimization",
+    "fitted model": "fitted model",
+    "short-term stability test": "short-term stability test",
+    "long-term stability": "long-term stability",
+    "laboratory z-scores and grubbs screening": "Grubbs screening",
+    "screening": "screening",
+    # 定量分析方法，不是指标：G3-08 里与 localized EDS 方法比较
+    "gravimetric icp-oes mass balance": "gravimetric ICP-OES mass balance",
+})
+
+# 阶段一：量 / 统计量（作为 Metric）
+METRICS.update({
+    "s/l ratio": "S/L ratio", "solid-to-liquid ratio": "S/L ratio",
+    "solid/liquid ratio": "S/L ratio",
+    "acid concentration": "acid concentration",
+    "lithium extraction": "lithium extraction",
+    "iron co-extraction": "iron co-extraction",
+    "recovery": "recovery", "rsd": "RSD", "z-score": "z-score",
+    "adjusted r2": "adjusted R\u00b2", "adjusted r\u00b2": "adjusted R\u00b2",
+    "expanded uncertainty": "expanded uncertainty", "uncertainty": "uncertainty",
+    "limit of detection": "limit of detection",
+    "loss on ignition": "loss on ignition",
+    "extraction efficiency": "extraction efficiency",
+    "leaching efficiency": "leaching efficiency",
+    "residue mass": "residue mass",
+    "total carbon content": "total carbon content", "carbon content": "carbon content",
+    # 多词量/统计量
+    "relative expanded uncertainty": "relative expanded uncertainty",
+    "matrix-matched lower-limit check solution": "matrix-matched check solution",
+    "single analytical result": "single analytical result",
+    "method means": "method means",
+    "investigated material": "investigated material",
+    "calibration prediction": "calibration prediction",
+    # 电化学/热分析常用量（段1/段3 的金标准主体）
+    "temperature": "temperature",
+    "oxidation onset": "oxidation onset",
+    "oxidation current": "oxidation current",
+    "mass loss": "mass loss",
+    "thermal stability": "thermal stability",
+    "ion transport": "ion transport",
+    "segmental motion": "segmental motion",
+    "ionic mobility": "ionic mobility",
+    "polarization": "polarization",
+})
+
+# 阶段一：设备（作为 Equipment）
+EQUIPMENT = {
+    "microwave system": "microwave system",
+    "microwave digestion system": "microwave system",
+    "ethos easy": "microwave system",
+    "digestion vessel": "digestion vessel", "vessel": "vessel",
+    "rotor": "rotor", "htv-75": "vessel", "nova-8": "rotor",
+    "icp-oes": "ICP-OES", "icp-ms": "ICP-MS", "spectrometer": "spectrometer",
+    "diffractometer": "diffractometer", "autoclave": "autoclave",
+    "furnace": "furnace", "centrifuge": "centrifuge",
+    "analytical balance": "analytical balance",
 }
 
 ELEMENTS = set("""H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu
@@ -150,6 +229,10 @@ Zn Ga Ge As Se Br Kr Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba L
 Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta W Re Os Ir Pt Au Hg Tl Pb Bi Po At Rn""".split())
 
 FORMULA_TOKEN = re.compile(r"(?:[A-Z][a-z]?\d*(?:\.\d+)?)+")
+
+# Anions of ionic liquids appear as fragments ("PF6-", "BF4-"); they name the
+# liquid's components, not a material in the sample.
+ANION_FRAGMENTS = {"pf6", "bf4", "tfsi", "fsi", "ntf2"}
 COMPOSITE_RE = re.compile(r"\b[A-Z][A-Za-z0-9]{1,6}/[A-Z][A-Za-z0-9]{1,6}\b")
 
 CLAIM_CUES = re.compile(
@@ -161,8 +244,177 @@ CLAIM_CUES = re.compile(
     r"consistent with|attributed to|in conclusion|taken together|overall)\b", re.I)
 CITED_CUES = re.compile(
     r"\b(previous(?:ly)? (?:studies|work|reports?)|has been (?:reported|shown|demonstrated)|"
-    r"have been (?:reported|shown|demonstrated)|reported by|according to|et al\.|"
+    r"have been (?:reported|shown|demonstrated)|reported by|et al\.|"
     r"earlier (?:studies|work)|it (?:has|was) (?:reported|shown))\b", re.I)
+
+OWN_CUES = re.compile(
+    r"\b(we|our|ours|this work|this study|this paper|in this work|in this study|"
+    r"here we|herein)\b", re.I)
+CITE_CUES = re.compile(
+    r"(\bet al\.?|and co-?workers|and colleagues|previous(?:ly)? (?:studies|work|reports?)|"
+    r"has been (?:reported|shown|demonstrated)|have been (?:reported|shown|demonstrated)|"
+    r"reported by|earlier (?:studies|work)|recent(?:ly)? (?:studies|reported|reports?|work))", re.I)
+ANAPHORA = re.compile(
+    r"^\s*(for example|for instance|e\.g\.|the resulting|the obtained|these results|"
+    r"such\b|they\b|their\b)", re.I)
+METHODS_SECTION = re.compile(r"(experimental|materials? and methods|methods?\b|\u5b9e\u9a8c)", re.I)
+
+# 引用标记（`[]`、`[,]`）只说明"有参考依据"，不能单独决定归因：
+# 判线索前先剥掉，避免"本文图谱 + 句末挂个引用"被判成转述。
+CITATION_MARKER = re.compile(r"\[[^\]]{0,60}\]")
+
+# 作者实验语境：方法/实验之外，结果、结果与讨论、讨论、结论段落默认是本文自己的
+# 样品、图谱与实验；引言/背景/综述**不适用**这条默认（综述整篇都在讲别人的工作）。
+OWN_SECTION = re.compile(
+    r"(materials?\s+and\s+methods|methods?\b|experimental|results?(?:\s+and\s+discussion)?|"
+    r"discussion|conclusions?|\u5b9e\u9a8c|\u7ed3\u679c|\u8ba8\u8bba|\u7ed3\u8bba)", re.I)
+NON_OWN_SECTION = re.compile(
+    r"(introduction|background|related\s+work|\u5f15\u8a00|\u80cc\u666f|\u7efc\u8ff0)", re.I)
+
+# 外部主语：商用电池、文献参考值这类"比较基准"，属于他人/外部对象，不是本文产物。
+EXTERNAL_SUBJECT = re.compile(
+    r"(\bcommercial\s+(?:[\w@/.\-\u2010-\u2015]+\s+){0,3}(?:cells?|batteries)\b|"
+    r"\bliterature\s+(?:reference\s+)?values?\b|\breported\s+values?\b|"
+    r"\bstate[-\s]of[-\s]the[-\s]art\b|\bbenchmark(?:ing)?\s+values?\b)", re.I)
+
+REVIEW_TITLE = re.compile(r"\b(mini[-\s]?review|review|overview|perspective)\b", re.I)
+
+
+def is_review_document(doc: dict) -> bool:
+    """综述：整篇报告他人工作，不能按"本文章节"默认作者自述。"""
+    if REVIEW_TITLE.search(doc.get("title") or ""):
+        return True
+    return "review" in str(doc.get("article_type") or "").lower()
+
+
+SENTENCE_END = ".!?;:。！？；"
+
+# 引用作为"比较基准"出现时（"compared with previously reported ..."），
+# 它修饰的是比较对象，不能把本文主事件整句翻成转述。
+CITE_AS_BASIS = re.compile(
+    r"(previously reported|recently reported|reported (?:values|systems|materials|works|cathodes|"
+    r"capacities|performance)|literature (?:values|data|reports))", re.I)
+# 当前句内的作者主事件标记（注意：只用本句，不继承段落上下文）。
+CURRENT_OWN = re.compile(
+    r"\b(our|we|this (?:work|study)|the present|as-prepared|as-synthesised|as-synthesized|"
+    r"herein|in this work|in this study)\b", re.I)
+
+# 作者成果摘要语境：即使该段被标在 Introduction 下（有些论文把结果摘要放在引言里），
+# "The resulting … delivers …"、"These findings establish …" 仍是本文结果。
+RESULT_SUMMARY = re.compile(
+    r"\b(the resulting|these findings|our (?:results|findings|work)|"
+    r"this (?:work|study) (?:demonstrates?|shows?|establishes?|reports?|presents?))\b", re.I)
+
+
+def citation_counts(para: dict, spans) -> list:
+    """Assign every <xref> to exactly one sentence and return per-sentence counts.
+
+    Assignment uses position, not a direction rule:
+      - inside a sentence span -> that sentence;
+      - ``pos >= len(text)`` -> the last sentence (paragraph-final citation);
+      - in the gap after sentence i -> sentence i (a trailing citation that sits
+        after the full stop), UNLESS it lands exactly on the next sentence's first
+        character and is not glued to this sentence's closing punctuation, in
+        which case it is that next sentence's leading citation.
+    """
+    counts = [0] * len(spans)
+    if not spans:
+        return counts
+    length = len(para.get("text") or "")
+    for x in (para.get("xrefs") or []):
+        pos = x.get("pos", -1)
+        idx = None
+        for i, (a, b) in enumerate(spans):
+            if a <= pos < b:
+                idx = i
+                break
+        if idx is None:
+            if pos >= length:
+                idx = len(spans) - 1
+            else:
+                prev_i = None
+                for i, (a, b) in enumerate(spans):
+                    if b <= pos:
+                        prev_i = i
+                if prev_i is None:
+                    idx = 0
+                else:
+                    nxt = prev_i + 1
+                    leading = (nxt < len(spans) and pos == spans[nxt][0]
+                               and (x.get("prev_char") or "") not in SENTENCE_END)
+                    idx = nxt if leading else prev_i
+        counts[idx] += 1
+    return counts
+
+
+def attribute_sentence(sentence, previous=None, section=None, own_context=False,
+                       is_review=False, citation_count=0, cited_context=False,
+                       is_caption=False):
+    """Unified attribution: (value, basis, inherited_from).
+
+    value  : authors_own | cited_other | unknown | metadata
+    basis  : explicit_own | explicit_citation | external_subject |
+             paragraph_own_context | previous_sentence_anaphora | section_context | unresolved
+
+    优先级（按判定顺序，先命中先用）：
+      1. 句内显式作者语 / 显式他人语；
+      2. 外部主语（商用电池、文献参考值）→ 他人（比较基准，不是本文产物）；
+      3. 同段前文已确立本文实验 → 继承（跨句继承，修 丁8）；
+      4. 上一句为转述 + 指代 → 继承转述；
+      5. 结果/方法/结论章节，且非引言/综述 → 本文实验（修 丁1/2/4/7）。
+    引用标记本身不参与判定，只在剥除后不影响上述线索。
+    """
+    cue_text = CITATION_MARKER.sub(" ", sentence)
+    own_match = OWN_CUES.search(cue_text)
+    cite_match = CITE_CUES.search(cue_text)
+    if own_match and cite_match:
+        # "we built X, as reported by Li et al." — the trailing citation clause
+        # supports a comparison, not the authors' own experiment.
+        if cite_match.start() > own_match.start() and cite_match.start() > 0.55 * len(cue_text):
+            return "authors_own", "explicit_own", None
+        return "unknown", "unresolved", None
+    if own_match:
+        return "authors_own", "explicit_own", None
+    if cite_match:
+        # 比较基准 vs 主事件：只有**本句**自己的主事件标记（as-prepared / our / this work…）
+        # 出现在引用之前，才说明引用只是在修饰比较对象。段落级 own_context 不参与，
+        # 否则前面某句的"我们"会把后面整句外部转述吞掉。
+        basis_cue = CITE_AS_BASIS.search(cue_text)
+        if basis_cue:
+            own_in_sentence = CURRENT_OWN.search(cue_text)
+            if own_in_sentence and own_in_sentence.start() < basis_cue.start():
+                return "authors_own", "own_comparison_clause", None
+        return "cited_other", "explicit_citation", None
+    # 外部对象只作比较基准：商用电芯、文献参考值都不是本文样品。
+    if EXTERNAL_SUBJECT.search(cue_text):
+        return "cited_other", "external_subject", None
+    # 图注/表注是作者给本文图表写的说明，默认归本文；它是独立语义块，
+    # 不继承外层段落的引文语境（上层已把块切开）。
+    if is_caption:
+        return "authors_own", "caption_context", None
+    # 同段前文已确立"本文的实验"，后句不再重复主语也仍是本文工作。
+    if own_context:
+        return "authors_own", "paragraph_own_context", None
+    if previous and previous.get("attribution") == "cited_other" and ANAPHORA.match(cue_text):
+        return "cited_other", "previous_sentence_anaphora", previous.get("evidence")
+    # 成果摘要语境：作者在讲本文得到的结果（不是转述）。放在转述继承之后，
+    # 因为 "The resulting …" 也可能指被引工作的产物。
+    if RESULT_SUMMARY.search(cue_text):
+        return "authors_own", "result_summary", None
+    # 结果/方法/结论段落默认本文实验；引言、背景、综述不适用。
+    if (section and not is_review
+            and OWN_SECTION.search(section) and not NON_OWN_SECTION.search(section)):
+        return "authors_own", "section_context", None
+    # 最后一条：句中确实有引文（xref 被保留为坐标），而上面没有任何"本文主事件"
+    # 成立 —— 只能判转述。它排在最后，所以"本文实验 + 参考文献"仍是 authors_own。
+    if citation_count > 0:
+        return "cited_other", "citation_marker", None
+    # 段落级引文语境：本段前面已有文献引证，而这一句既无本文主事件、也无外部主语，
+    # 属于同一段文献叙述的续写（"For example, ..."、"Nomenclature ... is based on ..."）。
+    if cited_context:
+        return "cited_other", "paragraph_citation_context", None
+    return "unknown", "unresolved", None
+
 
 SAMPLE_PATTERNS = [
     re.compile(r"\b(?:pristine|as-prepared|as-synthesised|as-synthesized|modified|coated|doped|spent|commercial|recycled|regenerated)\s+([A-Z][A-Za-z0-9/\-]{1,10})\b"),
@@ -173,6 +425,12 @@ SAMPLE_PATTERNS = [
     # laboratory sample codes such as LFP-30 / S2-800, which carry the identity
     # that a bare material name would otherwise collapse away
     re.compile(r"\b([A-Z]{2,6}[-\u2013]\d{1,3}[A-Za-z]?)\b"),
+    # 多段连字符样品/电池代号：ZF-GPE-V5、F-GPE-V0、VIPS-free
+    re.compile(r"\b([A-Z][A-Za-z0-9]*(?:[-\u2013][A-Za-z0-9]+){1,3})\b"),
+    # 电池记号：LFP|ZF-GPE-V5|Li（半角或全角竖线）
+    re.compile(r"\b([A-Z][A-Za-z0-9]*(?:[|\uff5c][A-Za-z0-9\-]+){1,3})\b"),
+    # 分析/冶金论文里的实物对象：残留物、试验份、消解液、滤液
+    re.compile(r"\b(residue|test portion|digest|digestate|filtrate|supernatant|black mass)\b", re.I),
 ]
 
 
@@ -223,6 +481,8 @@ def _registry():
         table[surface.lower()] = ("Task", canonical)
     for surface, canonical in MATERIAL_NOUNS.items():
         table[surface.lower()] = ("Material", canonical)
+    for surface, canonical in EQUIPMENT.items():
+        table[surface.lower()] = ("Equipment", canonical)
     return table
 
 
@@ -283,21 +543,36 @@ IDENTIFIER = re.compile(r"\b(?:[A-Z][a-z]+[A-Z][A-Za-z0-9]{0,12}|[A-Z]{2,6}\d{1,
 IDENT_STOPLIST = {"fig", "table", "eq", "ref", "supplementary", "min", "max"}
 
 
-def collect_identifiers(documents) -> set:
-    """Corpus-level proper-noun candidates that recur at least three times."""
+def collect_identifiers(documents) -> list:
+    """Corpus-level proper-noun candidates that recur at least three times.
+
+    Returns a sorted list, longest first: extraction is first-come-wins on
+    overlapping spans, so a set here made the graph depend on hash order
+    (214 vs 215 nodes across processes).
+    """
     counts = {}
     for doc in documents:
         for para in doc.get("paragraphs", []):
             for match in IDENTIFIER.finditer(para["text"]):
                 token = match.group(0)
                 counts[token] = counts.get(token, 0) + 1
-    keep = set()
+    keep = []
     for token, count in counts.items():
         low = token.lower()
         if count < 3 or low in IDENT_STOPLIST or low in REGISTRY:
             continue
-        keep.add(token)
-    return keep
+        keep.append(token)
+    return sorted(keep, key=lambda t: (-len(t), t))
+
+
+def _expand_token_span(text, start, end):
+    """Grow a span to the surrounding identifier token (letters, digits, - / @)."""
+    token = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-/@")
+    while start > 0 and text[start - 1] in token:
+        start -= 1
+    while end < len(text) and text[end] in token:
+        end += 1
+    return start, end
 
 
 def extract_document(doc: dict, identifiers=None) -> list:
@@ -336,12 +611,40 @@ def extract_document(doc: dict, identifiers=None) -> list:
                     a, b = span
                 _add(mentions, occupied, para, etype, canonical, a, b, doc)
 
+        # 语境分型：单独的 "extraction" 不统一映射。
+        # 结果线索优先于 "of"："extraction of lithium reached 96%" 仍是 Metric。
+        for m in re.finditer(r"\bextraction\b", text, re.I):
+            tail = text[m.end(): m.end() + 50]
+            head = text[max(0, m.start() - 20): m.start()]
+            if re.search(r"(?:reached|achieved|yield|%|percent|\d)", tail, re.I):
+                _add(mentions, occupied, para, "Metric", "extraction", m.start(), m.end(), doc)
+            elif re.match(r"\s*(?:of|from)\b", tail, re.I) or re.search(r"\b(?:process|method|route)\b", head, re.I):
+                _add(mentions, occupied, para, "Method", "extraction", m.start(), m.end(), doc)
+
+        # "mass balance" 按语境分型：定量分析方法 -> Method；作为数值/平衡结果 -> Metric
+        for m in re.finditer(r"\bmass balance\b", text, re.I):
+            tail = text[m.end(): m.end() + 40]
+            if re.search(r"(?:\d|%|=|of (?:the )?(?:residue|test))", tail, re.I):
+                _add(mentions, occupied, para, "Metric", "mass balance", m.start(), m.end(), doc)
+            else:
+                _add(mentions, occupied, para, "Method", "mass balance", m.start(), m.end(), doc)
+
         for m in FORMULA_TOKEN.finditer(text):
             surface = m.group(0)
             if len(surface) < 3:
                 continue
             # "IC50" parses as I + C + 50 but is a metric, not a compound
             if surface.lower() in REGISTRY:
+                continue
+            # A formula must stand as its own token: "LiF" inside "LiFePO4" and
+            # "PF6" inside "LiPF6" are fragments, not compounds.
+            before = text[m.start() - 1] if m.start() > 0 else " "
+            after = text[m.end()] if m.end() < len(text) else " "
+            if before.isalnum() or after.isalnum():
+                continue
+            # Components of an ionic-liquid pair, e.g. [BMIM][PF6], name the
+            # liquid, not a standalone material.
+            if before in "[(" or after in "])":
                 continue
             parsed = _parse_formula(surface)
             if not parsed:
@@ -356,21 +659,35 @@ def extract_document(doc: dict, identifiers=None) -> list:
 
         for pattern in SAMPLE_PATTERNS:
             for m in pattern.finditer(text):
-                surface = norm_space(m.group(0))
-                _add(mentions, occupied, para, "Sample", surface.lower(), m.start(), m.end(), doc)
+                # entity_boundary: a sample *code* is one token ("LMFP-LowS" must not
+                # be cut to "LowS"), but a plain lower-case noun ("residue") must not
+                # swallow the following modifier ("residue-derived" is not a sample).
+                surface = m.group(0)
+                if surface[:1].isupper() or any(ch.isdigit() for ch in surface):
+                    a, b = _expand_token_span(text, m.start(), m.end())
+                else:
+                    a, b = m.start(), m.end()
+                surface = norm_space(text[a:b])
+                # 词界：F-GPE-V0 里的 GPE-V0 不是独立样品
+                if a > 0 and text[a - 1] in "-\u2013":
+                    continue
+                _add(mentions, occupied, para, "Sample", surface.lower(), a, b, doc)
 
         for short, (etype, canonical) in alias.items():
             for a, b in find_spans(text, short):
                 _add(mentions, occupied, para, etype, canonical, a, b, doc)
 
         if identifiers:
-            for token in identifiers:
+            # Sorted longest-first. Iteration order must never come from the hash
+            # seed: `occupied` gives the span to whoever arrives first, so a set
+            # made the node count vary run to run (214 vs 215 on the demo case).
+            for token in sorted(identifiers, key=lambda t: (-len(t), t)):
                 if token.lower() in REGISTRY:
                     continue
                 for a, b in find_spans(text, token, whole_word=False):
                     _add(mentions, occupied, para, "Material", token.lower(), a, b, doc)
 
-        for sentence_a, sentence_b in split_sentences(text):
+        for sentence_a, sentence_b in para.setdefault("_spans", split_sentences(text)):
             sentence = text[sentence_a:sentence_b]
             if len(sentence) < 60:
                 continue
@@ -386,17 +703,9 @@ def extract_document(doc: dict, identifiers=None) -> list:
     return mentions
 
 
-def _voice(sentence: str) -> str:
-    """Is this the authors' own claim, or a report of someone else's work?
-
-    The rubric asks exactly this ("区分作者自述与他人转述"), so the value is
-    stored on every Claim node instead of being left to prose.
-    """
-    if CITED_CUES.search(sentence):
-        return "cited_other"
-    if re.search(r"\b(we|our|this work|in this study|herein|here we)\b", sentence, re.I):
-        return "authors_own"
-    return "unknown"
+def _voice(sentence: str, previous=None, section=None, own_context=False) -> str:
+    """Unified attribution for a claim sentence (see attribute_sentence)."""
+    return attribute_sentence(sentence, previous, section, own_context)[0]
 
 
 def _mention(etype, surface, canonical, doc, para, start, end):
@@ -409,12 +718,30 @@ def _mention(etype, surface, canonical, doc, para, start, end):
         "section": para.get("section", ""),
         "start": start,
         "end": end,
-        "sentence": _sentence_at(para["text"], start),
+        "sentence": _sentence_at(para, start),
     }
 
 
 def _add(mentions, occupied, para, etype, canonical, start, end, doc):
-    """Keep the longest non-overlapping mention per type."""
+    """Keep the longest non-overlapping mention per type.
+
+    Material mentions must also stand on their own token: a formula fragment
+    glued to other characters (LiF in LiFePO4, PF6 in LiPF6) or lifted out of a
+    bracketed ionic-liquid pair ([BMIM][PF6]) is not a material.
+    """
+    if etype == "Material":
+        text = para["text"]
+        before = text[start - 1] if start > 0 else " "
+        after = text[end] if end < len(text) else " "
+        if before.isalnum() or after.isalnum():
+            return
+        if before in "[(" or after in "])":
+            return
+        # Anion fragments of an ionic liquid are species, not materials:
+        # "PF6-" is named as the anion of [BMIM][PF6]. LiF is NOT in this list:
+        # it is a genuine phase ("characteristic of LiF", XPS 688.5 eV).
+        if canonical.lower() in ANION_FRAGMENTS:
+            return
     spans = occupied.setdefault(etype, [])
     for a, b in spans:
         if not (end <= a or start >= b):
@@ -423,8 +750,19 @@ def _add(mentions, occupied, para, etype, canonical, start, end, doc):
     mentions.append(_mention(etype, para["text"][start:end], canonical, doc, para, start, end))
 
 
-def _sentence_at(text, pos):
-    for idx, (a, b) in enumerate(split_sentences(text)):
+def _sentence_at(para, pos):
+    """Sentence index for a position, using the paragraph's cached split.
+
+    Splitting on every mention made extraction quadratic on long paragraphs
+    (a 30k-character paragraph took 15 s); the split is computed once and reused.
+    """
+    spans = para.get("_spans")
+    if spans is None:
+        spans = split_sentences(para["text"])
+        para["_spans"] = spans
+    for idx, (a, b) in enumerate(spans):
         if a <= pos < b:
             return idx
     return 0
+
+

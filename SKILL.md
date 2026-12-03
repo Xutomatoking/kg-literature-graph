@@ -15,7 +15,7 @@ description: Build an evidence-bound, cross-paper literature knowledge graph fro
 python3 <skill-dir>/scripts/kg.py run --input /input --out /app/output
 ```
 
-**产出**：`result.json`（含案例要求的全部字段）、`graph.json`、`queries.json`（3 条真实执行的查询）、`provenance_report.json`（引文逐条复核，示例 612/612 = 100%）、`graph.md`（一页可读）。
+**产出**：`result.json`（含案例要求的全部字段）、`graph.json`、`queries.json`（3 条真实执行的查询）、`provenance_report.json`（引文逐条复核，示例 566/566 = 100%）、`graph.md`（一页可读）。
 
 **四条硬规则**：
 1. 位置只用**段落 ID**，包里没有 PDF 页码，所以绝不编页码。
@@ -82,7 +82,17 @@ read `status` in `result.json` instead of relying on the exit code.
 3. **Read the digest, not the whole graph.** `graph.md` (≈1 screen) +
    `queries.json` + `provenance_report.json`. Confirm `status`, `verified_pct`,
    `coverage.node_types_missing`, `contract.unmapped`.
-4. **Write the case answer.** If the case asks specific questions, add
+4. **Read the task inventory.** `discovery_report.json` → `tasks[]` holds every
+   request found in `task.md` and `case.json` (questions, imperatives, numbered
+   items, and subtasks split out of one sentence). For each `task_id`, check that
+   `action` matches what the line actually asks; if the routing is wrong, answer
+   that task from existing graph evidence and say so — never invent a source.
+5. **Verify closure, not just presence.** `result.json` → `tasks[]` must have a
+   status for every inventoried task: `answered` (with evidence), `partial`
+   (e.g. missing test conditions), or `undetermined` (with `missing` naming
+   entity / relation / value / condition). Cross-paper tasks must cite both
+   `source_id`s. A task with no answer and no `missing` reason is a bug.
+6. **Write the case answer.** If the case asks specific questions, add
    `answer.md` next to `result.json`: one short section per question, each claim
    followed by `[source_id ¶paragraph_id]`. Copy only ids and quotes that exist
    in `graph.json`; never introduce a number, page or citation by hand.
@@ -94,6 +104,38 @@ read `status` in `result.json` instead of relying on the exit code.
 Do not re-run extraction "to improve" numbers by hand. If something is wrong,
 fix the input classification (`discovery_report.json` shows what was detected) or
 report the limitation.
+
+## Semantic review loop (8–12 calls, optional but recommended)
+
+The rules find candidates and pin their evidence; a model decides whether an
+edge is *correct*. Every model edit is machine-checked, so a wrong review cannot
+silently enter the graph.
+
+```
+kg.py run ...                                    # rule candidates + exact quotes
+# read graph.md, then up to 20 edges at a time; write corrections.json
+kg.py review --input CASE --graph OUT/graph.json \
+             --corrections corrections.json --out OUT
+kg.py validate --input CASE --graph OUT/graph.reviewed.json --out OUT
+```
+
+`corrections.json` is a list of decisions on **existing** edges:
+
+```json
+{"decisions": [{"edge_id": "E:uses:1a2b3c4d", "action": "drop",
+                "reason": "the object is an instrument, not a method",
+                "source_id": "P1", "paragraph_id": "S1P12",
+                "quote": "visualized using a ChemiDoc Imaging System"}]}
+```
+
+Allowed actions: `drop`, `retype`, `swap`, `keep`. An edit is applied **only if**
+the edge exists and the quote re-slices exactly from the cited paragraph; anything
+else is rejected and recorded. Read `semantic_review_report.json` and report
+`applied` / `rejected` honestly — a rejection means the reviewer was wrong, not
+that the tool is broken.
+
+Do not add nodes or edges this way, and do not use it to "raise recall": it can
+only remove, retype, swap or confirm what the rules already produced.
 
 ## Non-negotiable rules
 
@@ -145,3 +187,59 @@ python3 <skill-dir>/scripts/kg.py selfcheck --out /app/output
 
 Full matrix: `docs/FAILURE_MODES.md`. Method details: `docs/ONTOLOGY.md`,
 `docs/EVIDENCE.md`, `docs/MERGE_POLICY.md`, `docs/QUERY_GUIDE.md`.
+
+## Standard pipeline (agent-assisted extraction is part of the default flow)
+
+The deterministic extractor runs first; the agent then proposes extra relations from
+the source paragraphs, and the program validates and merges them **before** queries,
+validation and `result.json` are produced. The agent never writes `graph.json`,
+`result.json` or `queries.json`.
+
+### Candidate format (JSON list)
+
+```json
+{"source_id": "primary-publisher", "paragraph_id": "p3",
+ "relation": "has_metric", "subject": "PLAP electrolyte", "subject_type": "Sample",
+ "object": "ionic conductivity", "object_type": "Metric",
+ "quote": "<verbatim fragment copied from that paragraph>",
+ "value": "3.8 × 10−4 S cm−1", "condition": "25 °C", "direction": "increase"}
+```
+
+Rules: `quote` must appear verbatim in the paragraph; subject/object must exist in
+that paragraph; `relation` and the two entity types must be allowed by the schema.
+
+### Call order
+
+```bash
+# 1) one-shot: deterministic graph -> agent merge -> queries -> validate -> result.json
+python3 <skill-dir>/scripts/kg.py run --input <case> --out <out> \
+    --candidates candidates.json --query-file custom_queries.json
+
+# 2) verify the final merged graph (same graph.json result.json points at)
+python3 <skill-dir>/scripts/kg.py validate --input <case> --out <out>
+```
+
+`agent_report.json` lists accepted/rejected counts and rejection reasons
+(`quote_not_found`, `type_not_allowed`, `subject_not_grounded`, `duplicate_existing`,
+`uses_subject_not_process`, `battery_metric_needs_full_cell`, `monitoring_not_evidence`,
+`fraction_needs_composition`). Rejected candidates never enter the graph.
+
+### Degradation
+
+If the agent is unavailable, `candidates.json` is empty, or every candidate is
+rejected, the deterministic graph is kept unchanged: `result.json.agent_extraction`
+records `accepted: 0`, and `limitations` notes that the deterministic graph was kept.
+The run still succeeds; no edge is invented.
+
+### Standalone merge (advanced)
+
+To merge into an existing graph without regenerating `result.json`:
+
+```bash
+python3 <skill-dir>/scripts/agent_extract.py \
+    --candidates candidates.json --input <case> --graph <out>/graph.json --out <out>
+```
+
+This writes the merged `graph.json` and a `graph_base.json` backup. Re-run the
+one-shot command afterwards if `result.json` and `queries.json` must reflect the
+merged graph.

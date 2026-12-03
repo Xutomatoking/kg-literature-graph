@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 import xml.etree.ElementTree as ET
 
-from .util import norm_space, short_hash
+from .util import WS, norm_space, short_hash
 
 NS = re.compile(r"\s+xmlns=\"[^\"]*\"")  # strip the default namespace only; keep xmlns:xlink etc.
 
@@ -27,6 +27,80 @@ CAPTION_SKIP = {"table", "graphic", "inline-graphic", "xref"}
 
 def ln(tag: str) -> str:
     return tag.rsplit("}", 1)[-1]
+
+
+def _paragraph_blocks(el, skip):
+    """Split a <p> into its own text plus any nested figure/table blocks.
+
+    A caption nested inside a paragraph used to be concatenated onto the body
+    text, so the body's citation context and section default were applied to
+    caption wording. Each block now carries its own text and its own xref
+    offsets: xref assignment still happens once, in the original coordinate
+    system, and is then rebased onto whichever block contains it -- no offset
+    drift after the split. Text normalisation is unchanged (same rule as
+    ``norm_space``), and no placeholder character is ever inserted.
+    """
+    blocks = []
+    state = {"text": "", "xrefs": [], "kind": "body", "id": None, "absolute": 0, "start": 0}
+
+    def flush():
+        text = state["text"].rstrip(" ")
+        if text:
+            rebased = [dict(x, pos=max(0, x["pos"] - state["start"])) for x in state["xrefs"]]
+            blocks.append({"kind": state["kind"], "id": state["id"],
+                           "text": text, "xrefs": rebased})
+        state["text"], state["xrefs"], state["id"] = "", [], None
+        state["start"] = state["absolute"]
+
+    def append(chunk):
+        if not chunk:
+            return
+        chunk = WS.sub(" ", chunk)
+        if not state["text"]:
+            chunk = chunk.lstrip(" ")
+        elif state["text"].endswith(" ") and chunk.startswith(" "):
+            chunk = chunk.lstrip(" ")
+        if chunk:
+            state["text"] += chunk
+            state["absolute"] += len(chunk)
+
+    def rec(node, in_block):
+        tag = ln(node.tag)
+        if tag in ("fig", "table-wrap") and not in_block:
+            flush()
+            state["kind"] = "figure" if tag == "fig" else "table"
+            state["id"] = node.get("id")
+            for child in node:
+                rec(child, True)
+            flush()
+            state["kind"], state["id"] = "body", None
+            state["start"] = state["absolute"]
+            if node.tail:
+                append(node.tail)
+            return
+        if tag in skip:
+            if tag == "xref":
+                state["xrefs"].append({
+                    "pos": state["absolute"],
+                    # 前一个字符用于句界归属：紧贴标点的才是本句尾注，
+                    # 否则可能是下一句开头的首注。
+                    "prev_char": state["text"][-1:] if state["text"] else "",
+                    "ref_type": node.get("ref-type") or "",
+                    "ref_ids": (node.get("rid") or "").split(),
+                })
+            if node.tail:
+                append(node.tail)
+            return
+        if node.text:
+            append(node.text)
+        for child in node:
+            rec(child, in_block)
+        if node.tail:
+            append(node.tail)
+
+    rec(el, False)
+    flush()
+    return blocks
 
 
 def _text_of(el, skip):
@@ -69,7 +143,7 @@ def parse(xml_text: str, source_id: str, filename: str) -> dict:
     counter = {"n": 0}
     sections = []
 
-    def add_paragraph(pid, section, text, kind="body"):
+    def add_paragraph(pid, section, text, kind="body", xrefs=None):
         text = norm_space(text)
         if len(text) < 40:
             return
@@ -81,6 +155,8 @@ def parse(xml_text: str, source_id: str, filename: str) -> dict:
             "text": text,
             "kind": kind,
             "pid_source": "jats" if pid and not pid.startswith("p") else "synthetic",
+            # 句级引文信号：xref 被丢掉了，但它的位置留下了。
+            "xrefs": xrefs or [],
         })
 
     def walk(el, section):
@@ -92,10 +168,19 @@ def parse(xml_text: str, source_id: str, filename: str) -> dict:
                 name = norm_space(" ".join(x for x in (label, title) if x)) or "section"
                 walk(child, section + [name])
             elif tag == "p":
-                pid = child.get("id")
-                if not pid:
-                    pid = "p%d" % (counter["n"] + 1)
-                add_paragraph(pid, " / ".join(section), _text_of(child, SKIP_TEXT))
+                base = child.get("id") or ("p%d" % (counter["n"] + 1))
+                first_body_done = False
+                for idx, block in enumerate(_paragraph_blocks(child, SKIP_TEXT)):
+                    if block["id"]:
+                        pid = block["id"]
+                    elif block["kind"] == "body" and not first_body_done:
+                        pid = base
+                    else:
+                        pid = "%s-b%d" % (base, idx)
+                    if block["kind"] == "body":
+                        first_body_done = True
+                    add_paragraph(pid, " / ".join(section), block["text"],
+                                  kind=block["kind"], xrefs=block["xrefs"])
             elif tag in ("fig", "table-wrap"):
                 pid = child.get("id") or ("fig%d" % (counter["n"] + 1))
                 label = _text_of_child(child, "label")

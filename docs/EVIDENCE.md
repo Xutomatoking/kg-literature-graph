@@ -92,3 +92,18 @@ Then pick any `edge_id` from `edges.csv` and run
 `python3 scripts/kg.py query --graph /tmp/kg-out/graph.json --out /tmp/kg-out`
 with `{"kind": "evidence_for", "edge_id": "E:uses:..."}` to see the sentence the
 edge came from.
+
+## Attribution (unified enum)
+
+Every edge and claim carries `attribution` ∈ {`authors_own`, `cited_other`, `unknown`, `metadata`}
+plus an `attribution_basis`:
+
+| basis | meaning |
+|---|---|
+| `explicit_own` | the sentence says we / our / this work / here we |
+| `explicit_citation` | the sentence says et al. / and co-workers / according to / has been reported |
+| `previous_sentence_anaphora` | no cue here, but the previous sentence introduced other work and this one opens with "the resulting / they / such"; the inherited sentence is stored in `attribution_source` |
+| `metadata` | authors and titles from the metadata paragraph |
+| `unresolved` | no usable cue: the value is `unknown`, never defaulted to the authors |
+
+Inheritance stops at one sentence and never crosses a paragraph, and any own-voice cue cancels it.

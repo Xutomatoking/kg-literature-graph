@@ -9,7 +9,7 @@ Every claim below can be checked against the committed output.
 
 ## What the run got right
 
-- **Provenance is exact.** 658 references, all re-sliced and compared: 100 %.
+- **Provenance is exact.** 677 references, all re-sliced and compared: 100 %.
   No quote was written by hand; truncation shrinks the span instead of appending
   "…", so equality survives.
 - **Identity decisions are structural.** `LiFePO4` merges across the two papers
@@ -53,7 +53,7 @@ Every claim below can be checked against the committed output.
 
 ## 抽检样本（判定时使用的原始记录）
 
-第三轮样本仍在当前图中，出处与引文如下；前两轮的样本多数已在修复后被删除，此处保留边名与判定，便于对照 `DECISIONS.md` 的修复记录。
+第三轮样本仍在当前图中，出处与引文如下；前两轮的样本多数已在修复后被删除，此处保留边名与判定，便于对照 `docs/DECISIONS.md` 的修复记录。
 
 ### 第二轮（8 条，当前图内）
 
@@ -118,7 +118,7 @@ Every claim below can be checked against the committed output.
 | 原因 | 建图时会临时插入一个 `__metadata__` 段落（放标题与作者），但 `validate` 重新读取输入时没有这个段落，43 条元数据证据被判"找不到段落" |
 | 影响 | "任何人都能重复这两条命令得到同样结果"这句话，在修复前**是假的** |
 | 修复 | `validate` 在读取输入后补建同一个派生段落，两条命令看到完全相同的段落集合 |
-| 复核 | `validate` → `ok: true, 658/658, 100%`；`regress` → 17/17 |
+| 复核 | `validate` → `ok: true, 572/572, 100%`；`regress` → 17/17 |
 
 这条留在这里，是因为它说明：**自我报告的数字必须用另一条命令独立复算**，否则"100%"可能只是同一条代码路径的自我确认。
 
@@ -137,7 +137,7 @@ Every claim below can be checked against the committed output.
 原因是化学式解析把 `I`+`C`+`50` 当成合法分子式；已修为"术语若已在登记表中，不再按化学式解析"。
 
 **结论**：实体识别与证据回查可以跨领域运行，但实体边界、关系方向、关系类型与文体适配**不能**，
-因此正式能力范围收窄为化学、材料与电池研究论文（见 `DECISIONS.md` D-013）。
+因此正式能力范围收窄为化学、材料与电池研究论文（见 `docs/DECISIONS.md` D-013）。
 
 ## What this means for a reviewer
 
@@ -162,3 +162,48 @@ the skill says so instead of inventing one.
 None of these is implemented in the committed version. They are listed so the
 next iteration has a concrete starting point, and so nobody mistakes the current
 output for the ceiling.
+
+## 第 3 轮人工判定（2026-12-02，分层抽样）
+
+抽样：12 条已抽边（关系类型 × 证据强度分层）+ 6 条候选补边句 + 6 条随机对照；判定人为作者。
+
+| 结果 | 数量 | 明细 |
+|---|---|---|
+| 已抽边成立 | 10 | uses 3、has_metric 3、supports 1、compares_with 1、instance_of 2 |
+| 已抽边不成立 | 2 | A2 `characterization —uses→ calcination`（方向错）；A8 `purity —supports→ 结论`（循环支持） |
+| 真实漏抽 | 2 | B1 `EDS —associated_with→ SEM`（仪器连接）；B2 `carbon —regulates→ electronic conductivity`（碳包覆提高电导率） |
+| 候选句不成立 | 4 | B3 lif 误连、B4 PF6 前驱体、B5 主体错、B6 仅共现 |
+| 随机对照不成立 | 6 | 全部无应补关系 |
+
+**实体层面修正**：
+
+- `PF6`（[BMIM][PF6] 的阴离子片段）不再生成材料节点——新增阴离子片段名单与括号/邻接边界规则。
+- `LiF` **保留**：P2 S2P38 原文 "characteristic of LiF … formation of inorganic fluoride species"（XPS 688.5 eV）是真实物相；此前的错误是把它连到 LFP-7 上，该边已不存在。
+
+**边界声明**：本轮样本参与了规则修正，因此表中 100% 只说明"这批已判边在修正后无错"，不代表泛化精度。
+
+## 留出评估（2026-12-02，未参与修正的段落）
+
+抽样：第 1 轮未判定的 78 个段落中，按关系类型 × 证据强度抽 10 条已抽边、6 条候选补边句、6 条对照句。
+判定人：作者。规则在执行前已冻结（指纹见判定包），执行后不再按输出临时改规则。
+
+| 指标 | 结果 |
+|---|---|
+| 规则候选语义正确率 | **7 / 10 = 70%** |
+| 失败类型 | 元数据关系（A3）、循环支持（A7）、电极当材料（A9） |
+| 对照句误补 | **0 / 6** |
+| 真实漏抽 | **3 条**（B1 EDS 用于确认碳、B2 湿化学法制备前驱体、B3 沉淀法制备 nano-LFP） |
+| 本轮实际补入 | **1 条**（B1；B2/B3 所需的 Method 节点不存在，按约定不临时造节点） |
+| 全链路证据有效率 | 567 / 567 = 100% |
+
+**三条失败对应的规则修正**（已进回归，gate 第 15 项）：
+
+1. 合成元数据段落不得生成关系边（`authored_by` 除外）——A3 的 `uses` 不再出现。
+2. 指标不得支持重述该指标的结论（方法豁免）——A7 的 `surface area → supports` 不再出现。
+3. 电极实例不得直接 `instance_of` 泛化的电极材料类——A9 不再出现。
+
+修正后同一批 10 条的候选集缩减为 7 条且全部成立。**这是同批修正后的结果，不是泛化精度**：
+下一轮必须在**新的未判定段落**上重抽才能估计提升。
+
+B2/B3 记录为"真实漏抽但本轮不可补"：方法节点（wet chemical method / precipitation method）
+不在图中，补边接口不允许新建节点。

@@ -9,7 +9,7 @@
     "id": {"type": "string", "pattern": "^[A-Z]+:[a-z0-9-]+$"},
     "type": {
       "type": "string",
-      "enum": ["Researcher", "Material", "Sample", "Method", "Task", "Metric", "Claim", "Dataset", "Paper"]
+      "enum": ["Researcher", "Material", "Sample", "Method", "Equipment", "Task", "Metric", "Claim", "Dataset", "Paper"]
     },
     "canonical": {"type": "string", "minLength": 1},
     "scope": {"type": "string", "enum": ["concept", "instance"]},
@@ -34,3 +34,4 @@
     }
   }
 }
+

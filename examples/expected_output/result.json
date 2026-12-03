@@ -4,12 +4,12 @@
   "task": "literature_knowledge_graph",
   "summary": {
     "n_documents": 2,
-    "n_nodes": 214,
-    "n_edges": 63,
+    "n_nodes": 203,
+    "n_edges": 80,
     "n_queries_executed": 3,
     "nodes_by_type": {
       "Claim": 52,
-      "Material": 47,
+      "Material": 36,
       "Method": 21,
       "Metric": 22,
       "Paper": 2,
@@ -20,12 +20,12 @@
     "edges_by_type": {
       "authored_by": 18,
       "compares_with": 1,
-      "has_metric": 9,
-      "instance_of": 17,
-      "supports": 6,
-      "uses": 12
+      "has_metric": 11,
+      "instance_of": 32,
+      "supports": 5,
+      "uses": 13
     },
-    "answer": "2 papers -> 214 nodes / 63 edges; 47 concept merges with recorded basis, 2 identity collisions deliberately kept apart; every node and edge carries a paragraph-level quote."
+    "answer": "2 papers -> 203 nodes / 80 edges; 40 concept merges with recorded basis, 2 identity collisions deliberately kept apart; every node and edge carries a paragraph-level quote."
   },
   "graph": {
     "path": "graph.json",
@@ -34,8 +34,8 @@
     "edge_table": "edges.csv",
     "graphml": "graph.graphml",
     "readable": "graph.md",
-    "n_nodes": 214,
-    "n_edges": 63
+    "n_nodes": 203,
+    "n_edges": 80
   },
   "queries": {
     "path": "queries.json",
@@ -55,7 +55,7 @@
         "kind": "material_identity",
         "question": "两篇论文中的材料是否同一对象，能否合并？",
         "executed": true,
-        "n_evidence": 44,
+        "n_evidence": 30,
         "n_undetermined": 2
       },
       {
@@ -70,20 +70,106 @@
   },
   "evidence": {
     "report": "provenance_report.json",
-    "checked": 658,
-    "verified": 658,
+    "checked": 565,
+    "verified": 565,
     "verified_pct": 100.0,
     "locator_kind": "jats_paragraph_id"
   },
   "merge_decisions": {
-    "merged": 47,
+    "merged": 40,
     "kept_separate": 2,
     "ledger": "graph.json#merges"
   },
+  "tasks": [
+    {
+      "status": "answered",
+      "answer": "未合并对象 2 条、合并记录 40 条（理由见 merge_decisions）",
+      "items": [
+        {
+          "canonical": "carbon",
+          "node_id": "MAT:carbon",
+          "rule": "CLASS_VS_INSTANCE",
+          "evidence": [
+            {
+              "source_id": "P1",
+              "paragraph_id": "S1P3",
+              "quote": "carbon",
+              "char_start": 589,
+              "char_end": 595
+            },
+            {
+              "source_id": "P2",
+              "paragraph_id": "S2P2",
+              "quote": "carbon",
+              "char_start": 596,
+              "char_end": 602
+            }
+          ]
+        },
+        {
+          "canonical": "LiFePO4",
+          "node_id": "MAT:lifepo4",
+          "rule": "CLASS_VS_INSTANCE",
+          "evidence": [
+            {
+              "source_id": "P1",
+              "paragraph_id": "__metadata__",
+              "quote": "LiFePO4",
+              "char_start": 28,
+              "char_end": 35
+            },
+            {
+              "source_id": "P2",
+              "paragraph_id": "__metadata__",
+              "quote": "LiFePO4",
+              "char_start": 71,
+              "char_end": 78
+            }
+          ]
+        }
+      ],
+      "evidence": [
+        {
+          "source_id": "P1",
+          "paragraph_id": "S1P3",
+          "quote": "carbon",
+          "char_start": 589,
+          "char_end": 595
+        },
+        {
+          "source_id": "P2",
+          "paragraph_id": "S2P2",
+          "quote": "carbon",
+          "char_start": 596,
+          "char_end": 602
+        },
+        {
+          "source_id": "P1",
+          "paragraph_id": "__metadata__",
+          "quote": "LiFePO4",
+          "char_start": 28,
+          "char_end": 35
+        },
+        {
+          "source_id": "P2",
+          "paragraph_id": "__metadata__",
+          "quote": "LiFePO4",
+          "char_start": 71,
+          "char_end": 78
+        }
+      ],
+      "missing": [],
+      "task_id": "T1",
+      "text": "Build one graph that keeps both papers' nodes, relations and sources. Record the",
+      "action": "record",
+      "source": "task.md:9",
+      "objects": []
+    }
+  ],
   "coverage": {
     "node_types_present": {
       "Researcher": 18,
-      "Material": 47,
+      "Material": 36,
       "Method": 21,
       "Task": 6,
       "Metric": 22,
@@ -91,10 +177,10 @@
     },
     "node_types_missing": [],
     "edge_types_present": {
-      "uses": 12,
+      "uses": 13,
       "compares_with": 1,
       "outperforms": 0,
-      "supports": 6,
+      "supports": 5,
       "contradicts": 0
     },
     "edge_types_missing": [
@@ -102,17 +188,17 @@
       "contradicts"
     ],
     "evidence_strength": {
-      "direct": 52,
-      "supported": 11
+      "direct": 68,
+      "supported": 12
     },
     "per_source": {
       "P1": {
-        "nodes": 107,
-        "edges": 25
+        "nodes": 101,
+        "edges": 32
       },
       "P2": {
-        "nodes": 154,
-        "edges": 38
+        "nodes": 142,
+        "edges": 48
       }
     }
   },
@@ -132,6 +218,18 @@
     "材料中未出现 outperforms 关系的直接证据（无同句线索）",
     "材料中未出现 contradicts 关系的直接证据（无同句线索）"
   ],
+  "self_check": {
+    "quotes_verified_pct": 100.0,
+    "quotes_checked": 565,
+    "queries_executed": 3,
+    "node_types_missing": [],
+    "edge_types_missing": [
+      "outperforms",
+      "contradicts"
+    ],
+    "domain": "battery",
+    "note": "these checks cover structure and provenance, not semantic correctness"
+  },
   "uncertainty": [
     {
       "query_id": "Q2",
@@ -220,24 +318,27 @@
         "per_paper": {
           "P1": [
             {
-              "value_text": "7",
+              "value_text": "168 mAh",
               "condition": null,
-              "paragraph_id": "p31",
-              "quote": "The LFP obtained at pH 7 exhibits the highest initial capacity (168 mAh g−1@C/10) and excellent cycle life (156 mAh g−1 at 50th cycle @C/3), indicating its optimal electrochemical performance compared with other pH vari…"
+              "paragraph_id": "S1P31",
+              "quote": "The LFP obtained at pH 7 exhibits the highest initial capacity (168 mAh g−1@C/10) and excellent cycle life (156 mAh g−1 at 50th cycle @C/3), indicating its optimal electrochemical performance compared with other pH variants.",
+              "quote_display": "The LFP obtained at pH 7 exhibits the highest initial capacity (168 mAh g−1@C/10) and excellent cycle life (156 mAh g−1 at 50th cycle @C/3), indicating its optimal electrochemical performance compared with other pH vari…"
             },
             {
-              "value_text": "10",
+              "value_text": "130 mAh",
               "condition": null,
-              "paragraph_id": "p44",
-              "quote": "The nano-LFP particles showed excellent 10C performance with a capacity of over 130 mAh g−1."
+              "paragraph_id": "S1P44",
+              "quote": "The nano-LFP particles showed excellent 10C performance with a capacity of over 130 mAh g−1.",
+              "quote_display": "The nano-LFP particles showed excellent 10C performance with a capacity of over 130 mAh g−1."
             }
           ],
           "P2": [
             {
-              "value_text": "725 mAh g",
+              "value_text": "725 mAh",
               "condition": null,
-              "paragraph_id": "p5",
-              "quote": "The resulting Si@N-doped carbon exhibited an impressive reversible capacity of 725 mAh g−1 after 100 charge/discharge cycles at a current density of 420 mA g−1."
+              "paragraph_id": "S2P5",
+              "quote": "The resulting Si@N-doped carbon exhibited an impressive reversible capacity of 725 mAh g−1 after 100 charge/discharge cycles at a current density of 420 mA g−1.",
+              "quote_display": "The resulting Si@N-doped carbon exhibited an impressive reversible capacity of 725 mAh g−1 after 100 charge/discharge cycles at a current density of 420 mA g−1."
             }
           ]
         },
@@ -261,19 +362,11 @@
     },
     {
       "kind": "input_warning",
-      "detail": "merged duplicate view of P1 (primary-publisher.xml + material.json)"
+      "detail": "merged duplicate view of P1 (material.json + primary-material.json)"
     },
     {
       "kind": "input_warning",
-      "detail": "merged duplicate view of P2 (secondary-publisher.xml + material.json)"
-    },
-    {
-      "kind": "input_warning",
-      "detail": "merged duplicate view of P1 (primary-publisher.xml + primary-material.json)"
-    },
-    {
-      "kind": "input_warning",
-      "detail": "merged duplicate view of P2 (secondary-publisher.xml + secondary-material.json)"
+      "detail": "merged duplicate view of P2 (material.json + secondary-material.json)"
     }
   ],
   "limitations": [
@@ -300,12 +393,12 @@
     "status": "success",
     "main_result": {
       "n_documents": 2,
-      "n_nodes": 214,
-      "n_edges": 63,
+      "n_nodes": 203,
+      "n_edges": 80,
       "n_queries_executed": 3,
       "nodes_by_type": {
         "Claim": 52,
-        "Material": 47,
+        "Material": 36,
         "Method": 21,
         "Metric": 22,
         "Paper": 2,
@@ -316,12 +409,12 @@
       "edges_by_type": {
         "authored_by": 18,
         "compares_with": 1,
-        "has_metric": 9,
-        "instance_of": 17,
-        "supports": 6,
-        "uses": 12
+        "has_metric": 11,
+        "instance_of": 32,
+        "supports": 5,
+        "uses": 13
       },
-      "answer": "2 papers -> 214 nodes / 63 edges; 47 concept merges with recorded basis, 2 identity collisions deliberately kept apart; every node and edge carries a paragraph-level quote."
+      "answer": "2 papers -> 203 nodes / 80 edges; 40 concept merges with recorded basis, 2 identity collisions deliberately kept apart; every node and edge carries a paragraph-level quote."
     },
     "knowledge_graph": {
       "path": "graph.json",
@@ -330,10 +423,16 @@
       "edge_table": "edges.csv",
       "graphml": "graph.graphml",
       "readable": "graph.md",
-      "n_nodes": 214,
-      "n_edges": 63
+      "n_nodes": 203,
+      "n_edges": 80
     },
-    "evidence": "case-demo-lfp",
+    "evidence": {
+      "report": "provenance_report.json",
+      "checked": 565,
+      "verified": 565,
+      "verified_pct": 100.0,
+      "locator_kind": "jats_paragraph_id"
+    },
     "queries": {
       "path": "queries.json",
       "executed": 3,
@@ -352,7 +451,7 @@
           "kind": "material_identity",
           "question": "两篇论文中的材料是否同一对象，能否合并？",
           "executed": true,
-          "n_evidence": 44,
+          "n_evidence": 30,
           "n_undetermined": 2
         },
         {
@@ -453,24 +552,27 @@
           "per_paper": {
             "P1": [
               {
-                "value_text": "7",
+                "value_text": "168 mAh",
                 "condition": null,
-                "paragraph_id": "p31",
-                "quote": "The LFP obtained at pH 7 exhibits the highest initial capacity (168 mAh g−1@C/10) and excellent cycle life (156 mAh g−1 at 50th cycle @C/3), indicating its optimal electrochemical performance compared with other pH vari…"
+                "paragraph_id": "S1P31",
+                "quote": "The LFP obtained at pH 7 exhibits the highest initial capacity (168 mAh g−1@C/10) and excellent cycle life (156 mAh g−1 at 50th cycle @C/3), indicating its optimal electrochemical performance compared with other pH variants.",
+                "quote_display": "The LFP obtained at pH 7 exhibits the highest initial capacity (168 mAh g−1@C/10) and excellent cycle life (156 mAh g−1 at 50th cycle @C/3), indicating its optimal electrochemical performance compared with other pH vari…"
               },
               {
-                "value_text": "10",
+                "value_text": "130 mAh",
                 "condition": null,
-                "paragraph_id": "p44",
-                "quote": "The nano-LFP particles showed excellent 10C performance with a capacity of over 130 mAh g−1."
+                "paragraph_id": "S1P44",
+                "quote": "The nano-LFP particles showed excellent 10C performance with a capacity of over 130 mAh g−1.",
+                "quote_display": "The nano-LFP particles showed excellent 10C performance with a capacity of over 130 mAh g−1."
               }
             ],
             "P2": [
               {
-                "value_text": "725 mAh g",
+                "value_text": "725 mAh",
                 "condition": null,
-                "paragraph_id": "p5",
-                "quote": "The resulting Si@N-doped carbon exhibited an impressive reversible capacity of 725 mAh g−1 after 100 charge/discharge cycles at a current density of 420 mA g−1."
+                "paragraph_id": "S2P5",
+                "quote": "The resulting Si@N-doped carbon exhibited an impressive reversible capacity of 725 mAh g−1 after 100 charge/discharge cycles at a current density of 420 mA g−1.",
+                "quote_display": "The resulting Si@N-doped carbon exhibited an impressive reversible capacity of 725 mAh g−1 after 100 charge/discharge cycles at a current density of 420 mA g−1."
               }
             ]
           },
@@ -494,20 +596,47 @@
       },
       {
         "kind": "input_warning",
-        "detail": "merged duplicate view of P1 (primary-publisher.xml + material.json)"
+        "detail": "merged duplicate view of P1 (material.json + primary-material.json)"
       },
       {
         "kind": "input_warning",
-        "detail": "merged duplicate view of P2 (secondary-publisher.xml + material.json)"
-      },
-      {
-        "kind": "input_warning",
-        "detail": "merged duplicate view of P1 (primary-publisher.xml + primary-material.json)"
-      },
-      {
-        "kind": "input_warning",
-        "detail": "merged duplicate view of P2 (secondary-publisher.xml + secondary-material.json)"
+        "detail": "merged duplicate view of P2 (material.json + secondary-material.json)"
       }
     ]
+  },
+  "main_result": {
+    "n_documents": 2,
+    "n_nodes": 203,
+    "n_edges": 80,
+    "n_queries_executed": 3,
+    "nodes_by_type": {
+      "Claim": 52,
+      "Material": 36,
+      "Method": 21,
+      "Metric": 22,
+      "Paper": 2,
+      "Researcher": 18,
+      "Sample": 46,
+      "Task": 6
+    },
+    "edges_by_type": {
+      "authored_by": 18,
+      "compares_with": 1,
+      "has_metric": 11,
+      "instance_of": 32,
+      "supports": 5,
+      "uses": 13
+    },
+    "answer": "2 papers -> 203 nodes / 80 edges; 40 concept merges with recorded basis, 2 identity collisions deliberately kept apart; every node and edge carries a paragraph-level quote."
+  },
+  "knowledge_graph": {
+    "path": "graph.json",
+    "nodes": "nodes.jsonl",
+    "edges": "edges.jsonl",
+    "edge_table": "edges.csv",
+    "graphml": "graph.graphml",
+    "readable": "graph.md",
+    "n_nodes": 203,
+    "n_edges": 80
   }
 }

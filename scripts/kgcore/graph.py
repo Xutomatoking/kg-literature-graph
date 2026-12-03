@@ -7,10 +7,10 @@ which is what makes the "rerun and compare" claim in the report honest.
 
 from __future__ import annotations
 
-from . import domains, extract, relations
+from . import domains, extract, frames, relations
 from .align import build_nodes
 from .extract import ENTITY_TYPES
-from .util import find_spans, make_id, norm_space, short_hash
+from .util import find_spans, make_id, norm_space, short_hash, value_near
 
 EXTRA_TYPES = {}  # Paper lives in the shared registry (extract.ENTITY_TYPES)
 
@@ -27,10 +27,14 @@ def build(corpus: dict, options: dict) -> dict:
 
     mentions = []
     identifiers = extract.collect_identifiers(docs)
+    frame_rels = {}
     for doc in docs:
         _ensure_metadata_paragraph(doc)
         doc_mentions = extract.extract_document(doc, identifiers)
         doc_mentions.extend(_paper_mention(doc))
+        extra, rels = frames.extract(doc, [])
+        doc_mentions.extend(extra)
+        frame_rels[doc["source_id"]] = rels
         mentions.extend(doc_mentions)
 
     nodes, merges, kept = build_nodes(mentions, docs)
@@ -48,6 +52,7 @@ def build(corpus: dict, options: dict) -> dict:
     for doc in docs:
         doc_mentions = [m for m in mentions if m["source_id"] == doc["source_id"]]
         rels = relations.extract_relations(doc, doc_mentions, extra_cues)
+        rels = rels + frame_rels.get(doc["source_id"], [])
         edges.extend(_materialise(rels, index, nodes, doc))
         edges.extend(_authored_edges(doc, nodes, index))
         edges.extend(_instance_edges(doc, doc_mentions, index, nodes))
@@ -83,16 +88,6 @@ def build(corpus: dict, options: dict) -> dict:
     return graph
 
 
-def _value_near(quote, metric):
-    import re
-    pattern = r"(\d+(?:\.\d+)?)\s*(?:%|mAh\s*g|mA\s*g|S\s*cm|nm|\u00b0C)?"
-    low = quote.lower()
-    idx = low.find(metric.lower())
-    window = quote[max(0, idx - 60): idx + 120] if idx >= 0 else quote
-    match = re.search(pattern, window)
-    return match.group(0).strip() if match else None
-
-
 def _comparisons(graph):
     """One verdict per metric reported by both papers.
 
@@ -119,7 +114,7 @@ def _comparisons(graph):
                 "paragraph_id": best["paragraph_id"],
                 "quote": best["quote"],
                 "condition": best["condition"],
-                "value_text": _value_near(best["quote"], metrics[metric_id]["canonical"]),
+                "value_text": value_near(best["quote"], metrics[metric_id]["canonical"]),
             })
         conditions = {r["condition"] for r in rows if r["condition"]}
         values = {r["value_text"] for r in rows if r["value_text"]}
@@ -237,26 +232,62 @@ def _materialise(rels, index, nodes, doc):
             "source_id": rel["source_id"],
             "paragraph_id": rel["paragraph_id"],
             "section": rel.get("section", ""),
+            "aspect": rel.get("aspect", "general"),
             "char_start": start,
             "char_end": end,
             "quote": para["text"][start:end],
             "evidence_strength": rel["evidence_strength"],
             "attribution": rel["attribution"],
+            "attribution_basis": rel.get("attribution_basis", "unresolved"),
+            "attribution_source": rel.get("attribution_source"),
             "condition": rel.get("condition"),
             "polarity": rel.get("polarity", "positive"),
             "cue": rel.get("cue", "").strip(),
             "confidence": rel["confidence"],
         }
-        out.append(_slim(edge))
+        out.append(_slim(edge, para["text"]))
     return out
 
 
-def _slim(edge):
-    """Keep the quote an exact substring: shrink the span, never append an ellipsis."""
+def _safe_cut(text, pos):
+    """True when cutting before ``pos`` does not split a word, number or formula."""
+    if pos <= 0 or pos >= len(text):
+        return True
+    prev, cur = text[pos - 1], text[pos]
+    if cur in " \t\n":
+        return True
+    if prev.isdigit():
+        return False  # "3" + ".4" or "2" + "0" would split a number
+    if cur in ".,;:)]":
+        return True
+    return False
+
+
+def _slim(edge, text=None):
+    """Keep the quote an exact substring, and never cut inside a token.
+
+    A hard ``[:300]`` cut used to land inside numbers ("3.4 V" -> "3.") and
+    formulas; the boundary now moves to the next safe position (or back to a
+    space) so the quote stays verbatim *and* ends on a semantic boundary.
+    """
     span = edge["char_end"] - edge["char_start"]
-    if span > 300:
+    if span <= 300:
+        return edge
+    if text is None:
         edge["char_end"] = edge["char_start"] + 300
         edge["quote"] = edge["quote"][:300]
+        return edge
+    start = edge["char_start"]
+    limit = min(len(text), start + 300)
+    pos = limit
+    while pos < min(len(text), limit + 120) and not _safe_cut(text, pos):
+        pos += 1
+    if not _safe_cut(text, pos):
+        pos = limit
+        while pos > start + 120 and not _safe_cut(text, pos):
+            pos -= 1
+    edge["char_end"] = pos
+    edge["quote"] = text[start:pos]
     return edge
 
 
@@ -334,66 +365,115 @@ def _authored_edges(doc, nodes, index):
             "quote": para["text"][start:end],
             "evidence_strength": "direct",
             "attribution": "metadata",
+            "attribution_basis": "metadata",
+            "attribution_source": None,
             "condition": None,
             "polarity": "positive",
             "cue": "",
             "confidence": 0.99,
-        }))
+        }, para["text"]))
     return out
 
 
 def _instance_edges(doc, mentions, index, nodes):
-    """Sample -> Material only when the sample's own wording carries the material."""
+    """Sample -> Material when the sample's head noun names a material class.
+
+    The class may not be mentioned in the same sentence ("[BMIM][PF6]-modified
+    LiFePO4" is one sample phrase), so the head token is matched against every
+    material surface in the graph, on token boundaries and longest-first.
+    """
     out = []
-    by_para = {}
-    for men in mentions:
-        by_para.setdefault(men["paragraph_id"], []).append(men)
+    materials = [(nid, node) for nid, node in nodes.items() if node["type"] == "Material"]
+    forms = []
+    for nid, node in materials:
+        for surface in (node.get("surface_forms") or []) + [node["canonical"]]:
+            low = surface.lower().strip()
+            if len(low) >= 2:
+                forms.append((len(low), low, nid))
+    forms.sort(reverse=True)
+
+    seen = set()
     for para in doc.get("paragraphs", []):
-        local = sorted(by_para.get(para["paragraph_id"], []), key=lambda m: m["start"])
+        if para.get("paragraph_id") == "__metadata__":
+            continue  # metadata yields authored_by only
+        local = sorted([m for m in mentions if m["paragraph_id"] == para["paragraph_id"]],
+                       key=lambda m: m["start"])
         for sample in [m for m in local if m["type"] == "Sample"]:
-            # the material is the head noun of the specimen name: "Si@N-doped carbon"
-            # is a carbon, not an N-doped modifier; "[BMIM][PF6]-derived carbon" is
-            # carbon, not PF6.
             head = sample["surface"].lower().rstrip(".,;:)").split()[-1] if sample["surface"].strip() else ""
-            candidates = []
-            for mat in local:
-                if mat["type"] != "Material":
-                    continue
-                if abs(mat["start"] - sample["start"]) > 80:
-                    continue
-                needle = mat["surface"].lower()
-                if needle not in sample["surface"].lower():
-                    continue
-                if needle not in head:
-                    continue
-                candidates.append((abs(mat["start"] - sample["start"]), mat))
-            if not candidates:
+            if not head:
                 continue
-            # one instance link per sample: the nearest material, not every material in the sentence
-            _distance, mat = min(candidates, key=lambda item: item[0])
+            target = None
+            for _length, low, nid in forms:
+                idx = head.find(low)
+                if idx < 0:
+                    continue
+                if idx > 0 and head[idx - 1].isalpha():
+                    continue
+                end = idx + len(low)
+                if end < len(head) and head[end].isalpha():
+                    continue
+                target = nid
+                break
+            # generic_class_guard: an electrode ("LFP-10 cathode") is a
+            # device part, not an instance of the generic class "cathode
+            # material"; composition would need a different relation.
+            target_label = nodes[target]["canonical"].lower() if target else ""
+            surface_low = sample["surface"].lower()
+            if target_label in ("cathode material", "anode material", "electrode material"):
+                if any(k in surface_low for k in ("cathode", "anode", "electrode")):
+                    continue
             sid = index.get(("Sample", sample["canonical"], sample["source_id"]))
-            mid = index.get(("Material", mat["canonical"], None))
-            if sid and mid:
-                out.append({
-                    "id": "E:instance_of:%s" % short_hash("%s|%s|%s" % (sid, mid, para["paragraph_id"])),
-                    "type": "instance_of",
-                    "subject_id": sid,
-                    "object_id": mid,
-                    "subject_label": nodes[sid]["canonical"],
-                    "object_label": nodes[mid]["canonical"],
-                    "source_id": doc["source_id"],
-                    "paragraph_id": para["paragraph_id"],
-                    "section": para.get("section", ""),
-                    "char_start": sample["start"],
-                    "char_end": sample["end"],
-                    "quote": para["text"][sample["start"]:sample["end"]],
-                    "evidence_strength": "direct",
-                    "attribution": "author_claim",
-                    "condition": None,
-                    "polarity": "positive",
-                    "cue": "",
-                    "confidence": 0.7,
-                })
+            if not sid or not target:
+                continue
+            key = (sid, target)
+            if key in seen:
+                continue
+            seen.add(key)
+            # attribution belongs to the sentence that states the instance,
+            # not to the graph as a whole (A8 is a quoted result from Zhao et al.)
+            from .extract import attribute_sentence, citation_counts, is_review_document, OWN_CUES
+            from .util import split_sentences
+            sent_text, sent_attr, sent_basis = "", "unknown", "unresolved"
+            review = is_review_document(doc)
+            own_seen = False
+            cited_seen = False
+            spans = list(split_sentences(para["text"]))
+            counts = citation_counts(para, spans)
+            for idx, (a, b) in enumerate(spans):
+                if a <= sample["start"] < b:
+                    sent_text = para["text"][a:b]
+                    sent_attr, sent_basis, _ = attribute_sentence(
+                        sent_text, None, para.get("section", ""), own_seen, review,
+                        counts[idx] if idx < len(counts) else 0, cited_seen,
+                        para.get("kind") in ("figure", "table"))
+                    break
+                # 目标句之前若已出现"In this work"这类本文语境，目标句继承它
+                if OWN_CUES.search(para["text"][a:b]):
+                    own_seen = True
+                if counts[idx]:
+                    cited_seen = True
+            out.append({
+                "id": "E:instance_of:%s" % short_hash("%s|%s|%s" % (sid, target, para["paragraph_id"])),
+                "type": "instance_of",
+                "subject_id": sid,
+                "object_id": target,
+                "subject_label": nodes[sid]["canonical"],
+                "object_label": nodes[target]["canonical"],
+                "source_id": doc["source_id"],
+                "paragraph_id": para["paragraph_id"],
+                "section": para.get("section", ""),
+                "char_start": sample["start"],
+                "char_end": sample["end"],
+                "quote": para["text"][sample["start"]:sample["end"]],
+                "evidence_strength": "direct",
+                "attribution": sent_attr,
+                "attribution_basis": sent_basis,
+                "attribution_source": None,
+                "condition": None,
+                "polarity": "positive",
+                "cue": "",
+                "confidence": 0.7,
+            })
     return out
 
 
@@ -413,7 +493,25 @@ def _dedupe_edges(edges):
         prev = seen.get(key)
         if prev is None or edge["confidence"] > prev["confidence"]:
             seen[key] = edge
-    return list(seen.values())
+    # 比较边归一：键 = 归一化主体对 + 比较指标/方面 + 方向。
+    # 只有同一指标已有 outperforms 时才删冗余 compares_with；不同指标必须保留。
+    strong = {(tuple(sorted([e["subject_id"], e["object_id"]])),
+               e.get("aspect", "general"), e["paragraph_id"],
+               e["subject_id"])
+              for e in seen.values() if e["type"] == "outperforms"}
+    out, cmp_seen = [], set()
+    for e in seen.values():
+        if e["type"] == "compares_with":
+            pair = tuple(sorted([e["subject_id"], e["object_id"]]))
+            aspect = e.get("aspect", "general")
+            if any((pair, aspect, e["paragraph_id"], side) in strong for side in pair):
+                continue
+            key = (pair, aspect, e["paragraph_id"])
+            if key in cmp_seen:
+                continue
+            cmp_seen.add(key)
+        out.append(e)
+    return out
 
 
 def _doc_summary(doc):
@@ -458,3 +556,4 @@ def _stats(nodes, edges, docs):
         "edges_by_strength": dict(sorted(strength.items())),
         "per_source": per_source,
     }
+

@@ -7,24 +7,50 @@ keeps cross-paper identity straight (shared concepts vs isolated instances).
 
 from __future__ import annotations
 
-from .util import truncate
+from .util import truncate, value_near
 
 
 def run_query(graph, spec):
+    """Execute one query and return a self-describing, replayable payload.
+
+    Every payload carries the ``spec`` it was executed with, plus either
+    ``executed: true`` with a result, or ``executed: false`` with a non-empty
+    ``error``. A consumer with the delivered graph can therefore replay every
+    query without reading this module.
+    """
     kind = spec.get("kind") or spec.get("query") or ""
     if kind in ("shared_methods", "cross_paper_methods"):
-        return _shared_methods(graph, spec)
-    if kind in ("material_identity", "same_material"):
-        return _material_identity(graph, spec)
-    if kind in ("comparable_claims", "conflicts"):
-        return _comparable_claims(graph, spec)
-    if kind in ("evidence_for", "trace"):
-        return _evidence_for(graph, spec)
-    if kind in ("entity", "lookup"):
-        return _entity_lookup(graph, spec)
-    if kind == "neighbors":
-        return _neighbors(graph, spec)
-    return _unsupported(graph, spec)
+        out = _shared_methods(graph, spec)
+    elif kind in ("material_identity", "same_material"):
+        out = _material_identity(graph, spec)
+    elif kind in ("comparable_claims", "conflicts"):
+        out = _comparable_claims(graph, spec)
+    elif kind in ("evidence_for", "trace"):
+        out = _evidence_for(graph, spec)
+    elif kind in ("entity", "lookup"):
+        out = _entity_lookup(graph, spec)
+    elif kind == "neighbors":
+        out = _neighbors(graph, spec)
+    else:
+        out = _unsupported(graph, spec)
+    out["spec"] = _clean_spec(spec)
+    out.setdefault("kind", kind)
+    out.setdefault("error", None)
+    if not out.get("executed") and not out.get("error"):
+        out["error"] = {"code": "not_executed", "message": "query did not execute"}
+    return out
+
+
+def _clean_spec(spec):
+    """Keep only JSON-safe scalars so the stored spec is portable."""
+    safe = (str, int, float, bool, type(None))
+    clean = {}
+    for key, value in (spec or {}).items():
+        if isinstance(value, safe):
+            clean[key] = value
+        elif isinstance(value, list) and all(isinstance(v, safe) for v in value):
+            clean[key] = list(value)
+    return clean
 
 
 def default_queries(graph):
@@ -60,16 +86,31 @@ def _shared_methods(graph, spec):
     edges = _visible(graph, spec)
     shared = [n for n in methods if len(n["source_ids"]) >= 2]
     result = []
+    unresolved = []
     for node in sorted(shared, key=lambda n: n["canonical"]):
         evidence = []
         for src in node["source_ids"]:
             edge = _first_edge(edges, node["id"], src, ("uses", "has_metric"))
-            evidence.append({
-                "source_id": src,
-                "paragraph_id": edge["paragraph_id"] if edge else node["sources"][0]["paragraph_id"],
-                "quote": edge["quote"] if edge else _quote_for(node, src),
-                "via": "edge:%s" % edge["id"] if edge else "node_mention",
-            })
+            if edge:
+                evidence.append({
+                    "source_id": src,
+                    "paragraph_id": edge["paragraph_id"],
+                    "quote": edge["quote"],
+                    "via": "edge:%s" % edge["id"],
+                })
+                continue
+            own = _quote_for(node, src)
+            if own:
+                evidence.append({
+                    "source_id": src,
+                    "paragraph_id": _pid_for(node, src),
+                    "quote": own,
+                    "via": "node_mention",
+                })
+            else:
+                evidence.append({"source_id": src, "missing": True})
+                unresolved.append({"method": node["canonical"], "source_id": src,
+                                   "reason": "no evidence for this paper"})
         result.append({
             "method": node["canonical"],
             "node_id": node["id"],
@@ -96,7 +137,7 @@ def _shared_methods(graph, spec):
             "evidence_policy": _policy(graph, spec),
         },
         "evidence": [e for row in result for e in row["evidence"]],
-        "undetermined": [],
+        "undetermined": unresolved,
         "limitations": [
             "shared method vocabulary is not evidence that the two papers used identical instruments, settings or samples",
         ],
@@ -112,8 +153,10 @@ def _material_identity(graph, spec):
         instances = {}
         for smp in samples:
             for edge in graph["edges"]:
-                if edge["type"] == "instance_of" and edge["subject_id"] == smp["id"] and edge["object_id"] == node["id"]:
+                if (edge["type"] == "instance_of" and edge["subject_id"] == smp["id"]
+                        and edge["object_id"] == node["id"]):
                     instances.setdefault(smp["source_ids"][0], []).append(smp["canonical"])
+        evidence = [e for e in (_first_source(node, sid) for sid in node["source_ids"]) if e]
         rows.append({
             "material_class": node["canonical"],
             "node_id": node["id"],
@@ -123,7 +166,7 @@ def _material_identity(graph, spec):
             "decision": "merge_class_only",
             "reason": "same material class, but each paper reports its own samples/conditions; values are not pooled",
             "per_paper_instances": instances,
-            "evidence": node["sources"][:2],
+            "evidence": evidence,
         })
     do_not_merge = [
         row for row in graph.get("kept_separate", [])
@@ -197,10 +240,11 @@ def _comparable_claims(graph, spec):
                 continue
             bucket = per_paper.setdefault(edge["source_id"], [])
             bucket.append({
-                "value_text": _value_near(edge["quote"], metric["canonical"]),
+                "value_text": value_near(edge["quote"], metric["canonical"]),
                 "condition": edge["condition"],
                 "paragraph_id": edge["paragraph_id"],
-                "quote": truncate(edge["quote"], 220),
+                "quote": edge["quote"],
+                "quote_display": truncate(edge["quote"], 220),
             })
         if len(per_paper) >= 2:
             conditions = {k: sorted({r["condition"] for r in v if r["condition"]}) for k, v in per_paper.items()}
@@ -248,7 +292,7 @@ def _evidence_for(graph, spec):
     edge_id = spec.get("edge_id")
     edge = next((e for e in graph["edges"] if e["id"] == edge_id), None)
     if not edge:
-        return _unsupported(graph, spec, reason="edge id not found")
+        return _unsupported(graph, spec, reason="edge id not found", code="edge_not_found")
     return {
         "query_id": spec.get("id", "Q"),
         "kind": "evidence_for",
@@ -281,13 +325,16 @@ def _entity_lookup(graph, spec):
         "executed": True,
         "result": {"n_hits": len(hits), "nodes": hits},
         "evidence": [s for n in hits for s in (n.get("sources") or [])[:2]],
-        "undetermined": [] if hits else [{"reason": "no node matched", "text": needle}],
+        "undetermined": [] if hits else [{"code": "node_not_found", "reason": "no node matched", "text": needle}],
         "limitations": [],
     }
 
 
 def _neighbors(graph, spec):
     nid = spec.get("node_id")
+    known = any(n["id"] == nid for n in graph["nodes"])
+    if not known:
+        return _unsupported(graph, spec, reason="node id not found", code="node_not_found")
     out = [e for e in graph["edges"] if e["subject_id"] == nid or e["object_id"] == nid]
     return {
         "query_id": spec.get("id", "Q"),
@@ -296,17 +343,18 @@ def _neighbors(graph, spec):
         "executed": True,
         "result": {"n_edges": len(out), "edges": out},
         "evidence": [{"source_id": e["source_id"], "paragraph_id": e["paragraph_id"], "quote": e["quote"]} for e in out],
-        "undetermined": [] if out else [{"reason": "isolated node", "node_id": nid}],
+        "undetermined": [] if out else [{"code": "no_matching_relation", "reason": "isolated node", "node_id": nid}],
         "limitations": [],
     }
 
 
-def _unsupported(graph, spec, reason="unsupported query kind"):
+def _unsupported(graph, spec, reason="unsupported query kind", code="unknown_kind"):
     return {
         "query_id": spec.get("id", "Q"),
         "kind": spec.get("kind") or spec.get("query"),
         "question": spec.get("question"),
         "executed": False,
+        "error": {"code": code, "message": reason},
         "result": None,
         "evidence": [],
         "undetermined": [{"reason": reason}],
@@ -330,6 +378,25 @@ def _quote_for(node, source_id):
     return ""
 
 
+def _pid_for(node, source_id):
+    for src in node.get("sources") or []:
+        if src["source_id"] == source_id:
+            return src["paragraph_id"]
+    return None
+
+
+def _first_source(node, source_id):
+    """One evidence record from the requested paper, or None."""
+    for src in node.get("sources") or []:
+        if src["source_id"] == source_id:
+            return {
+                "source_id": source_id,
+                "paragraph_id": src["paragraph_id"],
+                "quote": src["quote"],
+            }
+    return None
+
+
 def _basis_for(graph, node_id):
     for row in graph.get("merges", []):
         if row.get("node_id") == node_id:
@@ -337,10 +404,3 @@ def _basis_for(graph, node_id):
     return None
 
 
-def _value_near(quote, metric):
-    import re
-    pattern = r"(\d+(?:\.\d+)?)\s*(?:%|mAh\s*g|mA\s*g|S\s*cm|nm|\u00b0C)?"
-    idx = quote.lower().find(metric.lower())
-    window = quote[max(0, idx - 60): idx + 120] if idx >= 0 else quote
-    m = re.search(pattern, window)
-    return m.group(0).strip() if m else None

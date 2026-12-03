@@ -17,10 +17,14 @@ REQUIRED_NODE_TYPES = ("Researcher", "Material", "Method", "Task", "Metric", "Cl
 REQUIRED_EDGE_TYPES = ("uses", "compares_with", "outperforms", "supports", "contradicts")
 
 
-def validate(graph, corpus=None):
+def validate(graph, corpus=None, queries=None, tasks=None):
     docs = {}
     if corpus:
+        from . import graph as _graphmod
         for doc in corpus.get("documents", []):
+            # build-time synthesises this paragraph; validation must see the
+            # same paragraph space whether it is called from the CLI or directly
+            _graphmod._ensure_metadata_paragraph(doc)
             docs[doc["source_id"]] = doc
     else:
         for doc in graph.get("documents", []):
@@ -88,6 +92,100 @@ def validate(graph, corpus=None):
     if len(titles) >= 2 and len(set(titles)) < len(titles):
         failures.append({"check": "metadata_isolation", "detail": "two sources share an identical title"})
 
+    # Query evidence must be locatable too: a query that cites another paper's
+    # paragraph is worse than a missing answer.
+    query_checked = 0
+    query_failed = 0
+    if queries:
+        for query in queries:
+            for ev in query.get("evidence") or []:
+                if ev.get("missing"):
+                    query_failed += 1
+                    failures.append({"check": "query_evidence_missing", "query_id": query.get("query_id"),
+                                     "source_id": ev.get("source_id")})
+                    continue
+                query_checked += 1
+                ok, why = _verify_quote(docs, ev)
+                if not ok:
+                    query_failed += 1
+                    failures.append({"check": "query_evidence", "query_id": query.get("query_id"),
+                                     "source_id": ev.get("source_id"),
+                                     "paragraph_id": ev.get("paragraph_id"), "detail": why})
+
+
+    # ---- per-artifact audit: every quoted row must re-slice from its own paper
+    def _audit(rows, label):
+        checked_n = failed_n = 0
+        for ev in rows:
+            if not ev:
+                continue
+            if ev.get("missing"):
+                failed_n += 1
+                failures.append({"check": label + "_missing", "source_id": ev.get("source_id")})
+                continue
+            checked_n += 1
+            good, why = _verify_quote(docs, ev)
+            if not good:
+                failed_n += 1
+                failures.append({"check": label, "source_id": ev.get("source_id"),
+                                 "paragraph_id": ev.get("paragraph_id"), "detail": why})
+        return checked_n, failed_n
+
+    node_checked, node_failed = _audit(
+        [{"source_id": s["source_id"], "paragraph_id": s["paragraph_id"],
+          "char_start": s.get("char_start"), "char_end": s.get("char_end"),
+          "quote": s["quote"]} for n in graph["nodes"] for s in (n.get("sources") or [])],
+        "node_evidence")
+    edge_checked, edge_failed = _audit(graph["edges"], "edge_evidence")
+    cmp_checked, cmp_failed = _audit(
+        [row for c in (graph.get("comparisons") or []) for row in (c.get("per_paper") or [])],
+        "comparison_evidence")
+    merge_checked, merge_failed = _audit(
+        [ev for m in (graph.get("merges") or []) for ev in (m.get("evidence") or [])],
+        "merge_evidence")
+
+    # tasks: own evidence plus per-item cross-paper coverage
+    task_answers = list(tasks or [])
+    if not task_answers and corpus:
+        from . import contract as _contract
+        task_answers = _contract._task_answers(corpus, graph)
+    task_checked, task_failed = _audit(
+        [ev for task in task_answers for ev in (task.get("evidence") or [])], "task_evidence")
+
+    item_checked = item_failed = 0
+    for task in task_answers:
+        for item in task.get("items") or []:
+            if not item.get("confirmed"):
+                continue
+            item_checked += 1
+            sources = set()
+            for ev in item.get("evidence") or []:
+                good, _why = _verify_quote(docs, ev)
+                if good:
+                    sources.add(ev["source_id"])
+            if len(sources) < 2:
+                item_failed += 1
+                failures.append({"check": "task_item_cross_paper", "task_id": task.get("task_id"),
+                                 "item": item.get("canonical"), "sources": sorted(sources)})
+
+    artifacts = {
+        "graph_nodes": {"checked": node_checked, "verified": node_checked - node_failed,
+                        "failed": node_failed},
+        "graph_edges": {"checked": edge_checked, "verified": edge_checked - edge_failed,
+                        "failed": edge_failed},
+        "queries": {"checked": query_checked, "verified": query_checked - query_failed,
+                    "failed": query_failed},
+        "tasks": {"checked": task_checked, "verified": task_checked - task_failed,
+                  "failed": task_failed},
+        "task_items": {"checked": item_checked, "verified": item_checked - item_failed,
+                       "failed": item_failed,
+                       "rule": "a confirmed item needs a verifiable quote from each paper"},
+        "comparisons": {"checked": cmp_checked, "verified": cmp_checked - cmp_failed,
+                        "failed": cmp_failed},
+        "merges": {"checked": merge_checked, "verified": merge_checked - merge_failed,
+                   "failed": merge_failed},
+    }
+
     edges_by_type = {}
     for edge in graph["edges"]:
         edges_by_type[edge["type"]] = edges_by_type.get(edge["type"], 0) + 1
@@ -113,12 +211,14 @@ def validate(graph, corpus=None):
             "verified_pct": round(100.0 * verified / checked, 2) if checked else 0.0,
             "method": "paragraph_text[char_start:char_end] == quote",
         },
+        "artifacts": artifacts,
         "counts": {
             "nodes": len(graph["nodes"]),
             "edges": len(graph["edges"]),
             "merges": len(graph.get("merges") or []),
             "kept_separate": len(graph.get("kept_separate") or []),
         },
+        "query_evidence": {"checked": query_checked, "failed": query_failed},
         "coverage": coverage,
         "failures": failures[:50],
         "n_failures": len(failures),

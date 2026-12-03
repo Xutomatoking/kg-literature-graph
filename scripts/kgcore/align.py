@@ -20,17 +20,31 @@ def build_nodes(mentions, documents):
     """Group mentions into nodes and record every merge decision."""
     by_key = {}
     for men in mentions:
-        scope = ENTITY_TYPES[men["type"]]["scope"]
+        etype = men["type"]
+        scope = ENTITY_TYPES[etype]["scope"]
         canonical = men["canonical"]
         if scope == "instance":
             key = (men["type"], canonical, men["source_id"])
+        elif etype == "Material":
+            # The registry path yields "FePO4" and the formula path yields
+            # "fepo4" for the same compound. make_id() already lowercases both
+            # to MAT:fepo4, so grouping on the raw string produced two nodes
+            # with the same label -- one of them silently fed by only 4
+            # mentions. Key on the case-folded formula instead.
+            key = (etype, canonical.strip().lower())
         else:
-            key = (men["type"], canonical)
+            key = (etype, canonical)
         by_key.setdefault(key, []).append(men)
 
     nodes = {}
     used_ids = {}
-    for (etype, canonical, *rest), group in sorted(by_key.items(), key=lambda kv: (kv[0][0], kv[0][1])):
+    for (etype, _key, *rest), group in sorted(by_key.items(), key=lambda kv: (kv[0][0], kv[0][1])):
+        # Display form: the spelling the corpus actually used most often; ties
+        # break by sort so the choice never depends on set/dict order.
+        freq = {}
+        for men in group:
+            freq[men["canonical"]] = freq.get(men["canonical"], 0) + 1
+        canonical = max(sorted(freq), key=freq.get)
         prefix = ENTITY_TYPES[etype]["prefix"]
         nid = make_id(prefix, canonical)
         if nid in used_ids and used_ids[nid] != (etype, canonical, tuple(rest)):
@@ -39,6 +53,7 @@ def build_nodes(mentions, documents):
 
         sources = []
         seen_src = set()
+        per_source = {}
         for men in group:
             doc = next(d for d in documents if d["source_id"] == men["source_id"])
             para = next(p for p in doc["paragraphs"] if p["paragraph_id"] == men["paragraph_id"])
@@ -46,9 +61,10 @@ def build_nodes(mentions, documents):
             if key in seen_src:
                 continue
             seen_src.add(key)
-            if len(sources) >= 8:
-                break
-            sources.append({
+            bucket = per_source.setdefault(men["source_id"], [])
+            if len(bucket) >= 4:
+                continue
+            bucket.append({
                 "source_id": men["source_id"],
                 "paragraph_id": men["paragraph_id"],
                 "section": men.get("section", ""),
@@ -56,6 +72,8 @@ def build_nodes(mentions, documents):
                 "char_end": men["end"],
                 "quote": para["text"][men["start"]:men["end"]],
             })
+        for sid in sorted(per_source):
+            sources.extend(per_source[sid])
 
         surfaces = []
         for men in group:
@@ -75,7 +93,9 @@ def build_nodes(mentions, documents):
         if etype == "Claim":
             voices = [m.get("voice") for m in group if m.get("voice")]
             if voices:
-                nodes[nid]["voice"] = max(set(voices), key=voices.count)
+                # sorted() before max() so a tie breaks alphabetically instead of
+                # by set iteration order (which changes with PYTHONHASHSEED)
+                nodes[nid]["voice"] = max(sorted(set(voices)), key=voices.count)
 
     merges, kept_separate = merge_ledger(nodes, mentions, documents)
     return nodes, merges, kept_separate

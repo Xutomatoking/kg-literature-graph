@@ -12,9 +12,26 @@ python3 scripts/kg.py selfcheck --out /tmp/kg-sc     # 7 项自检
 - **不依赖大模型**：抽取阶段 0 次模型调用，同一输入两次运行结果字节一致。
 - **类与实例分离**：`LiFePO4` 是共享的材料类；`LFP-20`、`LFP-30` 是各自论文的样品，永不合并。
 - **不编造**：查不到、不可比、没有矛盾，全部写进 `unreported` 与 `undetermined`。
-- **可回查**：`provenance_report.json` 重新切分每条引文并逐字比对，示例 612/612 = 100%。
+- **可回查**：`provenance_report.json` 重新切分每条引文并逐字比对，示例 566/566 = 100%。
 
 方法细节见 `docs/`（实体关系定义、证据规范、合并策略、查询指南、异常处理、鲁棒性测试）。
+
+## 能力边界（2026-12-03 实测，务必先读）
+
+关系抽取目前**不是通用能力**。真实数字如下：
+
+| 验证轮 | 语料 | 金标准 | 严格语义召回 | 候选精度 |
+|---|---|---|---|---|
+| 第 3 轮（开发） | 8 段 | 74 行 | 16.2%（词面） | 9/20 |
+| 第 4 轮（独立） | 8 段 | 57 行 | 3.5%（词面） | 3/10 |
+| 第 5 轮（开发） | 8 段 | 125 行 | **36.0%**（人工严格） | 130/151 |
+| 第 6 轮（独立） | 8 段 | 69 行 | **26.1%**（人工严格） | **44/48 = 91.7%** |
+
+- **高精度、覆盖有限、证据可核验**：候选边大多成立，但金标准行覆盖不足。
+- 词面匹配器会把**部分覆盖**计成完整覆盖（如只抽到一个样品值、漏掉对照值），因此严格召回以人工映射为准。
+- `supports`、`compares_with`、`instance_of` 是主要缺口；抽取器目前对"材料—指标—条件"句式较稳，对综述/比较/证据句较弱。
+- 证据重切片 100% 只证明定位准确，不等于关系语义正确。
+- 因此：**当前版本优于原版，但不构成 80 分证据**；是否提交由作者决定。
 
 ---
 
@@ -77,7 +94,7 @@ docs/EVIDENCE.md         provenance model, evidence strength, attribution
 docs/MERGE_POLICY.md     concept vs instance, merge bases, non-merge rules
 docs/QUERY_GUIDE.md      built-in queries and the custom query format
 docs/FAILURE_MODES.md    what happens when the input is broken
-docs/BENCHMARK.md        how to measure the gain over a baseline agent
+docs/BENCHMARK.md        how to measure the gain over a baseline agentdocs/JUDGE_GUIDE.md       judge-oriented reading order and measured numbers
 schema/*.json            machine-readable contracts for nodes, edges, results, queries
 examples/case_demo/      real two-paper fixture (CC BY, DOIs in the manifest)
 examples/EXAMPLE.md      minimal call and illustrative output
@@ -101,3 +118,4 @@ GITHUB_URL.txt           public repository link
 
 MIT. The bundled demo papers are open access (CC BY); their DOIs, authors and
 licences are recorded in `examples/case_demo/corpus-manifest.json`.
+
